@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration><Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration><Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <Keyword>Win32Proj</Keyword>
+    <ProjectGuid>{FA72CFB2-761A-49BF-BD4B-AD6B1954946E}</ProjectGuid>
+    <RootNamespace>School</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries Condition="'$(Configuration)'=='Debug'">true</UseDebugLibraries>
+    <UseDebugLibraries Condition="'$(Configuration)'=='Release'">false</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <TargetName>School</TargetName>
+    <OutDir>$(ProjectDir)bin\$(Configuration)\</OutDir>
+    <IntDir>$(ProjectDir)obj\$(Configuration)\</IntDir>
+    <LocalDebuggerWorkingDirectory>$(ProjectDir)</LocalDebuggerWorkingDirectory>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <AdditionalIncludeDirectories>$(ProjectDir)src;$(ProjectDir)third_party;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalOptions>/utf-8 /bigobj %(AdditionalOptions)</AdditionalOptions>
+      <PreprocessorDefinitions>NOMINMAX;_WIN32_WINNT=0x0A00;_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <WarningLevel>Level3</WarningLevel>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <RuntimeLibrary Condition="'$(Configuration)'=='Debug'">MultiThreadedDebug</RuntimeLibrary>
+      <RuntimeLibrary Condition="'$(Configuration)'=='Release'">MultiThreaded</RuntimeLibrary>
+      <Optimization Condition="'$(Configuration)'=='Debug'">Disabled</Optimization>
+      <Optimization Condition="'$(Configuration)'=='Release'">MaxSpeed</Optimization>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <AdditionalDependencies>ws2_32.lib;shell32.lib;iphlpapi.lib;bcrypt.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="src\main.cpp" />
+    <ClCompile Include="src\school.cpp" />
+    <ClCompile Include="src\booking.cpp" />
+    <ClCompile Include="src\auth.cpp" />
+    <ClCompile Include="src\teaching.cpp" />
+    <ClCompile Include="src\catalog.cpp" />
+    <ClCompile Include="tests\catalog_checks.cpp" />
+    <ClCompile Include="tests\teaching_checks.cpp" />
+    <ClCompile Include="tests\auth_checks.cpp" />
+    <ClCompile Include="tests\booking_checks.cpp" />
+    <ClCompile Include="src\pages.cpp" />
+    <ClCompile Include="tests\checks.cpp" />
+    <ClCompile Include="third_party\sqlite3.c">
+      <CompileAs>CompileAsC</CompileAs>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
+    <ClInclude Include="src\database.hpp" />
+    <ClInclude Include="src\school.hpp" />
+    <ClInclude Include="src\auth.hpp" />
+    <ClInclude Include="src\pages.hpp" />
+    <ClInclude Include="third_party\sqlite3.h" />
+    <ClInclude Include="third_party\httplib.h" />
+    <None Include="web\style.css" />
+    <None Include="README.md" />
+    <None Include="reports\04-code-tour.md" />
+    <None Include="reports\05-catalog.md" />
+    <None Include="tests\http_scenario.py" />
+    <None Include="data\demo.sql" />
+    <None Include="data\001-booking.sql" />
+    <None Include="data\002-trial-duration.sql" />
+    <None Include="data\003-accounts.sql" />
+    <None Include="data\004-teaching.sql" />
+    <None Include="data\005-catalog.sql" />
+    <None Include="data\contacts.txt" />
+    <None Include="web\redesign.css" />
+    <None Include="web\app.js" />
+    <None Include="web\study.svg" />
+    <None Include="web\flower.svg" />
+    <None Include="web\logo.svg" />
+    <None Include="reports\01-database.md" />
+    <None Include="reports\02-interface.md" />
+    <None Include="reports\03-final.md" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

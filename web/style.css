@@ -1,0 +1,146 @@
+/* Общие цвета и шрифты. Файлы лежат рядом с сайтом. */
+@font-face{font-family:Manrope;src:url(assets/Manrope_400Regular.ttf);font-weight:400;font-display:swap}
+@font-face{font-family:Manrope;src:url(assets/Manrope_700Bold.ttf);font-weight:700 900;font-display:swap}
+:root{--ink:#314530;--mint:#b5d6b2;--lavender:#bd9bf8;--lilac:#ebdeff;--line:#c4d7bf;--muted:#41543f;--flower:url(flower.svg?v=mint3)}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--mint) var(--flower) right -165px top 14px / 425px no-repeat fixed;font:16px/1.5 Manrope,"Segoe UI",sans-serif}
+a{color:inherit;text-decoration:none}
+button,input,textarea,select{font:inherit;color:inherit}
+input,select,textarea,button,.link{border-radius:13px;border:1px solid var(--line);padding:11px 15px;min-width:0;background:white}
+button,.link,summary,select{cursor:pointer}
+button,.link{font-weight:700;border:none;background:var(--ink);color:white;display:inline-block;text-align:center;transition:.18s}
+button:hover,.link:hover{background:#1f341f;transform:translateY(-1px)}
+button.light{background:var(--lilac);color:var(--ink)}
+button.light:hover{background:var(--lavender)}
+:focus-visible{outline:3px solid #7451a6;outline-offset:3px}
+.wrap{width:min(1360px,91%);margin:auto}
+h1,h2,h3,p{margin:0}
+h1,h2,h3,.brand{letter-spacing:-.043em;font-weight:800;line-height:1.12}
+h2{font-size:clamp(28px,3vw,37px)}
+h3{font-size:24px}
+p{color:var(--muted)}
+small{font-size:14px;color:var(--muted);font-weight:400}
+footer.wrap{padding:42px 0;color:var(--ink);font-size:14px}
+/* Верхнее меню и выбор учебного профиля. */
+header{background:var(--ink);color:#f8fff6;position:relative;z-index:3;margin-bottom:28px}
+.bar,.brand,nav,.switch summary,.cardbottom,.sectionhead,.filters,.toggle,.kicker{display:flex;align-items:center}
+.bar{min-height:80px;gap:62px}
+.brand{font-size:27px;gap:10px;letter-spacing:-1.45px}
+.mark{width:39px;height:39px;position:relative;display:inline-block;background:var(--flower) center / contain no-repeat}
+.mark:after{content:"";position:absolute;inset:37%;background:var(--ink);border-radius:50%}
+.brand{color:#f5fff0}
+nav{gap:30px;font-weight:700;font-size:15px}
+nav a{color:#deefd9}.back{color:var(--ink)}
+nav .on,nav a:hover,.back:hover{text-decoration:underline 3px var(--lavender);text-underline-offset:7px}nav .on,nav a:hover{color:white}
+.switch{position:relative;margin-left:auto;z-index:5;color:var(--ink)}
+summary{font-weight:700}
+summary::marker{color:var(--ink)}
+.switch summary{padding:5px 13px 5px 6px;gap:10px;background:var(--lilac);border-radius:50px}
+.switch summary::-webkit-details-marker{display:none}
+.switch summary i{width:35px;height:35px;border-radius:50%;background:radial-gradient(circle at 50% 36%,var(--ink) 20%,transparent 21%),radial-gradient(circle at 50% 98%,var(--ink) 37%,transparent 38%),var(--lavender)}
+.switch summary b{position:relative;top:-3px}
+.options{position:absolute;top:calc(100% + 10px);right:0;background:white;width:min(320px,91vw);padding:18px;border:1px solid var(--line);box-shadow:0 12px 45px #31453022;border-radius:20px;max-height:65vh;overflow:auto}
+.options strong{display:block;margin:0 8px 8px;color:var(--ink)}
+.options a{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 8px;border-radius:9px;font-size:14px}
+.options a:hover{background:var(--lilac)}
+.options small{font-size:11px}
+/* Вступление и поиск. */
+.hero{position:relative;display:flex;align-items:center;justify-content:space-between;padding:18px 0 24px;min-height:294px}
+.hero>div{z-index:1}
+.kicker{font-size:14px;gap:8px;font-weight:700;width:fit-content}
+.kicker i{width:10px;height:10px;border-radius:50%;background:var(--ink)}
+h1{font-size:clamp(45px,5.4vw,78px);letter-spacing:-.05em;line-height:1.04;margin:14px 0 18px}
+em{font-style:normal;background:linear-gradient(transparent 62%,var(--lavender) 62% 89%,transparent 89%)}
+.hero p{font-size:17px;max-width:455px;line-height:1.45;color:var(--ink)}
+.hero img{width:44%;max-height:100%;position:absolute;right:4%;top:50%;transform:translateY(-50%)}
+#find{scroll-margin:20px}
+.sectionhead{justify-content:space-between;gap:16px;margin:18px 0 22px;flex-wrap:wrap}
+.filters{gap:12px;font-size:15px}
+.filters select{max-width:244px}
+.toggle{white-space:nowrap;gap:8px;cursor:pointer;font-weight:700}
+.toggle input{appearance:none;position:relative;width:36px;height:21px;border-radius:15px;background:#93a58e;border:none;padding:0;cursor:pointer}
+.toggle input:before{content:"";position:absolute;left:3px;top:3px;background:white;border-radius:50%;height:15px;width:15px}
+.toggle input:checked{background:var(--ink)}
+.toggle input:checked:before{left:18px}
+/* Карточки преподавателей и сетка портретов. */
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
+.card,.panel{background:#fbfff9;border-radius:24px;border:1px solid #f3fbef;overflow:hidden}
+.card{display:flex;flex-direction:column;box-shadow:0 3px 12px #31453008}
+.portrait{aspect-ratio:1.54;overflow:hidden;position:relative;background:var(--lilac)}
+.photo{aspect-ratio:1;margin-top:-1.6%;width:100%;background-repeat:no-repeat}
+.first{background-image:url(assets/tutors.png);background-size:300% 200%}
+.second{background-image:url(assets/team.png);background-size:400% 400%}
+.placeholder{display:grid;place-items:center;aspect-ratio:1.5;font-size:85px;color:var(--ink)}
+.chip{background:var(--lilac);position:absolute;left:15px;bottom:15px;padding:7px 13px;border-radius:24px;font-weight:700;font-size:14px}
+.cardtext{padding:20px 21px;display:flex;flex-direction:column;flex:1}
+.cardtext p{margin:8px 0 17px}
+.cardtext .meta{font-size:15px}
+.cardbottom{margin-top:auto;justify-content:space-between;gap:5px;flex-wrap:wrap}
+.cardbottom strong{font-size:18px}
+.cardbottom .link{font-size:14px;padding:10px 14px}
+/* Заявка, кабинеты, формы и состояния. */
+.split{display:grid;grid-template-columns:4fr 6fr;gap:28px;align-items:start}
+.split .portrait{aspect-ratio:1.24}
+.back{display:inline-block;margin:4px 0 24px;font-weight:700}
+.panel{padding:26px;margin-bottom:16px;overflow-wrap:anywhere;border-top:6px solid var(--lavender)}
+.panel h2,.panel h3{margin:0 0 12px}
+.panel form{display:grid;gap:14px;margin-top:18px}
+.panel label{display:grid;gap:6px;font-size:15px;font-weight:700}
+.panel input,.panel select,.panel textarea{width:100%;font-weight:400}
+.panel textarea{resize:vertical;min-height:100px}
+.smallhead{font-size:42px;margin:26px 0;letter-spacing:-.04em}
+.empty{grid-column:1/-1;text-align:center;padding:50px 18px}
+.empty .link{margin:20px 10px}
+.lesson{display:grid;grid-template-columns:1.35fr .95fr 1fr;gap:22px;align-items:center}
+.lesson p{font-size:15px;margin-top:6px}
+.wish{white-space:pre-line}
+.lesson form{margin:0;gap:9px}
+.badge{display:inline-block;font-size:13px;background:var(--lilac);color:#44385c;padding:6px 12px;border-radius:24px;margin:0 8px 14px 0;font-weight:700}
+.waiting{background:#f7edfc;color:#66407d}
+.visited,.success{background:#dcefd9;color:#25522b}
+.cancelled,.missed{background:#eeefed;color:#545c53}
+.success{padding:14px 19px;border-radius:15px}
+.history{margin:28px 0 20px}
+.add{padding:18px 26px}
+.add form{align-content:start}
+@media(max-width:1040px){
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hero{padding:24px 0}.hero p{max-width:380px}.hero img{right:1%;width:44%}
+  .bar{gap:20px}.lesson{grid-template-columns:1fr 1fr}.lesson form{grid-column:1/-1}
+}
+@media(max-width:780px){
+  .bar{flex-wrap:wrap;padding:16px 0;gap:15px}
+  .brand{font-size:22px}.mark{transform:scale(.8) rotate(-9deg);margin-right:-6px}
+  nav{order:3;width:100%;gap:24px}
+  .switch summary{font-size:14px;max-width:44vw;line-height:1.2}.switch summary i{flex-shrink:0;width:27px;height:27px}
+  .switch summary b{display:none}
+  .hero{padding:16px 0;min-height:235px}.hero img{width:39%;right:-2%}.hero>div{width:63%}
+  h1{font-size:38px}.hero p{font-size:15px}
+  .sectionhead{margin-top:24px}.filters{flex-wrap:wrap}
+  .filters select{max-width:100%;flex:1}.filters button{font-size:14px}
+  .split,.lesson{grid-template-columns:1fr;gap:18px}
+  .smallhead{font-size:33px}.panel{padding:20px}
+}
+@media(max-width:590px){
+  header{margin-bottom:18px}.hero>div{width:100%}.hero{padding:14px 0;min-height:0}body{background-size:230px;background-position:right -125px top 76px}
+  .hero img{display:none}.hero p{max-width:100%}
+  h1{font-size:clamp(29px,7.9vw,38px)}.kicker{font-size:12px}
+  .grid{grid-template-columns:1fr;gap:18px}
+  .filters{display:grid;width:100%;grid-template-columns:1fr auto}
+  .filters select{grid-column:1/-1;width:100%}
+  .cardtext{padding:17px}
+}
+body:before{content:"";position:fixed;z-index:-1;background:var(--flower) center/contain no-repeat;width:450px;height:450px;bottom:-130px;left:-245px;transform:rotate(18deg)}
+.card:nth-child(3n+2) .chip{background:#dcf4d8}
+.panel:focus-within{border-top-color:var(--ink)}
+input,select,textarea{accent-color:var(--ink);border-color:#b3c2b0}
+body{min-height:100vh;display:flex;flex-direction:column}
+main.wrap{flex:1;margin:0 auto}
+@media(min-width:591px) and (max-width:1040px){body{background-size:340px;background-position:right -164px top 58px}}
+@media(max-width:780px){body:before{width:290px;height:290px;bottom:-49px;left:-167px}}
+@media(max-width:370px){.bar{gap:9px}.switch summary{padding-right:7px;gap:6px}nav{gap:16px;font-size:14px}}
+.cardtext{background:#f0f8ed}.grid .card:nth-child(3n+2) .cardtext{background:#f4eeff}
+.filters select{background:#f4eeff;border-color:#e2d3f6}.toggle input{background:#6b8167}.toggle input:checked{background:var(--ink)}
+.panel h2,.panel h3,.panel strong{color:var(--ink)}
+.empty{color:var(--ink);font-weight:700}.success{background:#e8f7e4;border:1px solid #86af80}
+.filters button,.cardbottom .link{border-radius:24px;padding-inline:19px}
