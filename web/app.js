@@ -45,3 +45,50 @@ document.addEventListener('keydown', event => {
     if (restoreFocus) menu.querySelector('summary')?.focus();
   });
 });
+
+
+const contactsDialog = document.querySelector('#contacts-dialog');
+document.addEventListener('click', event => {
+  if (event.target.closest('[data-open-contacts]') && contactsDialog) {
+    if (!contactsDialog.open) contactsDialog.showModal();
+  }
+  if (event.target.closest('[data-close-contacts]') && contactsDialog) contactsDialog.close();
+});
+if (contactsDialog) contactsDialog.addEventListener('click', event => {
+  if (event.target !== contactsDialog) return;
+  const box = contactsDialog.getBoundingClientRect();
+  if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) contactsDialog.close();
+});
+document.addEventListener('change', event => {
+  const input = event.target;
+  if (!input.matches('[data-photo-input]')) return;
+  const field = input.closest('.photo-upload');
+  const preview = field.querySelector('[data-photo-preview]');
+  const status = field.querySelector('[data-photo-status]');
+  if (preview.dataset.objectUrl) URL.revokeObjectURL(preview.dataset.objectUrl);
+  preview.hidden = true;
+  preview.removeAttribute('src');
+  const file = input.files[0];
+  const hint = 'JPG или PNG, до 2 МБ и 4096 × 4096 пикселей. Можно добавить позже.';
+  status.textContent = hint;
+  if (!file) return;
+  if (!['image/jpeg', 'image/png'].includes(file.type) || file.size > 2 * 1024 * 1024) {
+    input.value = '';
+    status.textContent = 'Фотография не прикреплена: выберите JPG или PNG размером до 2 МБ.';
+    return;
+  }
+  const objectUrl = URL.createObjectURL(file);
+  preview.dataset.objectUrl = objectUrl;
+  const reject = () => {
+    URL.revokeObjectURL(objectUrl);
+    preview.hidden = true;
+    input.value = '';
+    status.textContent = 'Фотография не прикреплена: нужен корректный JPG или PNG до 4096 × 4096 пикселей.';
+  };
+  preview.onload = () => {
+    if (preview.naturalWidth > 4096 || preview.naturalHeight > 4096) reject();
+    else { preview.hidden = false; status.textContent = 'Фотография выбрана. Сохраните карточку преподавателя.'; }
+  };
+  preview.onerror = reject;
+  preview.src = objectUrl;
+});

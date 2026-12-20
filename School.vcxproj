@@ -84,6 +84,7 @@
     <None Include="data\003-accounts.sql" />
     <None Include="data\004-teaching.sql" />
     <None Include="data\005-catalog.sql" />
+    <None Include="data\006-tutor-photos.sql" />
     <None Include="data\contacts.txt" />
     <None Include="web\redesign.css" />
     <None Include="web\app.js" />

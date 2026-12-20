@@ -15,7 +15,7 @@ static void check(bool passed, const string& title) {
     cout<<"OK  "<<title<<endl;
 }
 int runBookingTests() {
-    School s(":memory:");
+    School s(":memory:");s.query("UPDATE tutor_visibility SET hidden=0");
     auto refused=[&](int user,Form form,int code) {
         try {s.act(user,form);} catch(const Problem& p) {return p.code==code;}
         return false;
@@ -79,7 +79,7 @@ int runBookingTests() {
     check(s.one("SELECT tutor FROM trial_lessons WHERE lead=?",{next})[0]=="1","Заявку удалённого преподавателя можно переназначить другому");
 
     {
-        School half(":memory:");
+        School half(":memory:");half.query("UPDATE tutor_visibility SET hidden=0");
         half.act(8,{{"action","addslot"},{"day",day},{"hour","20:00"}});
         half.act(8,{{"action","addslot"},{"day",day},{"hour","20:30"}});
         string firstSlot=half.freeSlots("8")[0][0];
@@ -115,7 +115,7 @@ int runBookingTests() {
     } temp;
     string file=(temp.path/"test.db").u8string();
     {
-        School first(file.c_str()),second(file.c_str());
+        School first(file.c_str()),second(file.c_str());first.query("UPDATE tutor_visibility SET hidden=0");
         first.act(8,{{"action","addslot"},{"day",day},{"hour","20:00"}});
         string chosen=first.freeSlots("8")[0][0];
         first.act(0,{{"action","inquire"},{"name","Первый тест"},{"phone","79000000011"},{"goal","Биология"}});
@@ -151,8 +151,8 @@ int runBookingTests() {
         string seed="INSERT INTO leads(id,name,phone,goal,status) VALUES(1,'Legacy','79000000024','Test','confirmed'); INSERT INTO trial_lessons(lead,tutor,day,hour) VALUES(1,8,'"+day+"','20:00');";
         if(sqlite3_exec(db,seed.c_str(),nullptr,nullptr,nullptr)!=SQLITE_OK){sqlite3_close(db);throw runtime_error("Cannot seed legacy appointment");}
         sqlite3_close(db);
-        School migrated(legacyFile.c_str());
-        check(migrated.one("SELECT duration_minutes FROM trial_lessons")[0]=="60" && migrated.one("SELECT count(*) FROM schema_versions")[0]=="5","Миграции сохраняют прежнюю длительность уже созданного пробного");
+        School migrated(legacyFile.c_str());migrated.query("UPDATE tutor_visibility SET hidden=0");
+        check(migrated.one("SELECT duration_minutes FROM trial_lessons")[0]=="60" && migrated.one("SELECT count(*) FROM schema_versions")[0]=="6","Миграции сохраняют прежнюю длительность уже созданного пробного");
         check(migrated.one("SELECT count(*) FROM subject_visibility WHERE subject IN (13,14,15) AND hidden=1")[0]=="3" && migrated.one("SELECT count(*) FROM tutor_subjects WHERE tutor=14")[0]=="1","Миграция скрывает три лишних предмета старой базы без удаления записей");
         migrated.act(8,{{"action","addslot"},{"day",day},{"hour","20:30"}});
         check(migrated.freeSlots("8").empty(),"Старое 60-минутное пробное после миграции по-прежнему занимает оба получаса");

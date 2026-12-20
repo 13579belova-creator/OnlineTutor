@@ -14,7 +14,7 @@ int runTeachingTests();
 int runCatalogTests();
 
 int runTests() {
-    School s(":memory:");
+    School s(":memory:");s.query("UPDATE tutor_visibility SET hidden=0");
     auto refused = [&](int user, Form form, int code) {
         try { s.act(user,form); }
         catch (const Problem& p) { return p.code==code; }

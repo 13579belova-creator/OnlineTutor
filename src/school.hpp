@@ -26,6 +26,7 @@ class School {
     void process(int user, Form& form);
     void script(const std::string& sql);
     void migrateBooking();
+    void saveTutorPhoto(const std::string& tutor,const Form& form);
     bool processBooking(int user, Form& form, const std::string& role);
     bool processTeaching(int user, Form& form, const std::string& role);
     bool processCatalog(int user, Form& form, const std::string& role);

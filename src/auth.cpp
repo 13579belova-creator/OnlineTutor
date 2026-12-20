@@ -64,8 +64,8 @@ string passwordHash(const string& password,const string& salt,int rounds=iterati
 void checkedPassword(const string& password) {
     size_t chars=0;
     for(unsigned char c:password) if((c&0xc0)!=0x80) ++chars;
-    if(chars<15 || chars>128 || password.size()>512 || password.find('\0')!=string::npos)
-        throw Problem{400,"Пароль должен содержать от 15 до 128 символов. Можно использовать фразу с пробелами."};
+    if(chars<4 || chars>128 || password.size()>512 || password.find('\0')!=string::npos)
+        throw Problem{400,"Пароль должен содержать от 4 до 128 символов. Можно использовать фразу с пробелами."};
 }
 string field(const Form& form,const string& name) {
     auto p=form.find(name);return p==form.end()?"":p->second;

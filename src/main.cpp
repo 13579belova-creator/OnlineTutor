@@ -57,7 +57,7 @@ int main(int argc,char* argv[]) {
             int user=integer(argv[2]);
             school.one("SELECT id FROM users WHERE id=?",{to_string(user)});
             string phone;cout<<"Телефон для входа: ";getline(cin,phone);
-            cout<<"Пароль (15–128 символов, ввод скрыт): ";string password=readPassword();
+            cout<<"Пароль (4–128 символов, ввод скрыт): ";string password=readPassword();
             auth.createLogin(user,phone,password);
             cout<<"Вход настроен. Пароль не записан в журнал."<<endl;return 0;
         }
@@ -82,7 +82,7 @@ int main(int argc,char* argv[]) {
         if(port==8090)throw runtime_error("Cannot bind loopback ports 8080-8089");
         auto& server=*instance;
         map<string,pair<int,time_t>> requestCounts;
-        server.set_payload_max_length(16384);
+        server.set_payload_max_length(2*1024*1024+64*1024);
         if(!server.set_mount_point("/web","web")) throw runtime_error("Folder web is missing");
         auto handle=[&](const httplib::Request& req,httplib::Response& res) {
             lock_guard<mutex> lock(gate);int user=0;
@@ -95,8 +95,25 @@ int main(int argc,char* argv[]) {
             res.set_header("Referrer-Policy","same-origin");
             res.set_header("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
             Form form(req.params.begin(),req.params.end());
-            form.erase("_error");
+            form.erase("_error");form.erase("_photo_bytes");
             try {
+                if(req.is_multipart_form_data()) {
+                    if(req.files.size()>32)throw Problem{400,"Слишком много полей формы."};
+                    bool photoSeen=false;
+                    for(const auto& entry:req.files) {
+                        const auto& part=entry.second;
+                        if(entry.first=="photo") {
+                            if(photoSeen)throw Problem{400,"Выберите одну фотографию."};
+                            photoSeen=true;
+                            if(!part.filename.empty())form["_photo_bytes"]=part.content;
+                        } else {
+                            if(entry.first=="_photo_bytes" || !part.filename.empty() || part.content.size()>16384 || form.count(entry.first))
+                                throw Problem{400,"Проверьте поля формы."};
+                            form[entry.first]=part.content;
+                        }
+                    }
+                    form.erase("_error");
+                } else if(req.body.size()>16384)throw Problem{413,"Форма слишком большая."};
                 string host=req.get_header_value("Host");
                 if(host!="127.0.0.1:"+to_string(port) && host!="localhost:"+to_string(port)) throw Problem{400,"Откройте адрес из консоли приложения."};
                 user=auth.userForSession(session);

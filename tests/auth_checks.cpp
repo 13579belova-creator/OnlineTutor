@@ -20,14 +20,17 @@ int runAuthTests() {
     check(auth.userForSession("not-a-token")==0,"Неверный формат токена безопасно отклоняется");
     bool duplicate=false;try{auth.registerAccount(signup);}catch(const Problem& p){duplicate=p.code==409;}
     check(duplicate && s.one("SELECT count(*) FROM credentials")[0]=="1","Повторная регистрация того же телефона не создаёт лишний аккаунт");
-    Form weak=signup;weak["phone"]="79000000032";weak["password"]="short";weak["password_again"]="short";
+    Form weak=signup;weak["phone"]="79000000032";weak["password"]="123";weak["password_again"]="123";
     bool refused=false;try{auth.registerAccount(weak);}catch(const Problem& p){refused=p.code==400;}
     check(refused,"Слишком короткий пароль отклонён до сохранения");
+    Form four=signup;four["phone"]="79000000032";four["password"]="1234";four["password_again"]="1234";
+    string shortSession=auth.registerAccount(four);int shortUser=auth.userForSession(shortSession);
+    check(shortUser>200 && auth.userForSession(auth.login("79000000032","1234"))==shortUser,"Пароль ровно из четырёх символов принимается при регистрации и входе");
     Form second=signup;second["phone"]="79000000033";second["password_again"]="Different passphrase 2026!";
     refused=false;try{auth.registerAccount(second);}catch(const Problem& p){refused=p.code==400;}
     check(refused,"Несовпадающие пароли не создают аккаунт");
-    auth.createLogin(200,"79000000034",password);
-    check(auth.userForSession(auth.login("79000000034",password))==200,"Служебное создание входа сохраняет существующую роль администратора");
+    auth.createLogin(200,"79000000034","1234");
+    check(auth.userForSession(auth.login("79000000034","1234"))==200,"Служебное создание входа сохраняет существующую роль администратора");
     int failures=0;
     for(int n=0;n<5;++n) {try{auth.login("79000000031","Incorrect passphrase");}catch(const Problem& p){if(p.code==401)++failures;}}
     refused=false;try{auth.login("79000000031",password);}catch(const Problem& p){refused=p.code==429;}

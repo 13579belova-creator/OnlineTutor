@@ -90,6 +90,7 @@ void School::process(int user, Form& f) {
     if (processTeaching(user, f, role)) return;
     if (user==0) throw Problem{403,"Откройте учебный кабинет для этого действия."};
     string action = f["action"];
+    if((action=="newstudent" || action=="newtutor") && role!="admin")throw Problem{403,"Добавлять пользователей может только администратор."};
 
     if ((action=="newstudent" || action=="newtutor") && role=="admin") {
         string name=f["name"];
@@ -110,6 +111,7 @@ void School::process(int user, Form& f) {
             string newId=one("SELECT last_insert_rowid()")[0];
             query("INSERT INTO tutor_subjects VALUES(?,?,?,?)",{newId,subject,f["years"],f["about"]});
             query("INSERT INTO tutor_subject_links(tutor,subject) VALUES(?,?)",{newId,subject});
+            saveTutorPhoto(newId,f);
         }
         return;
     }

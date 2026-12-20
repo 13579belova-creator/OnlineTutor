@@ -97,6 +97,7 @@ bool School::processCatalog(int user,Form& f,const string& role) {
         if(years>80 || f["about"].size()>4000)throw Problem{400,"Проверьте стаж и описание преподавателя."};
         query("UPDATE users SET name=? WHERE id=?",{name,tutor});
         query("UPDATE tutor_subjects SET years=?,about=? WHERE tutor=?",{to_string(years),f["about"],tutor});
+        saveTutorPhoto(tutor,f);
         return true;
     }
     string subject=to_string(integer(f["subject_id"]));
@@ -106,4 +107,68 @@ bool School::processCatalog(int user,Form& f,const string& role) {
         query("INSERT OR IGNORE INTO tutor_subject_links(tutor,subject) VALUES(?,?)",{tutor,subject});
     } else query("DELETE FROM tutor_subject_links WHERE tutor=? AND subject=?",{tutor,subject});
     return true;
+}
+
+namespace {
+string encodePhoto(const string& bytes) {
+    static const char alphabet[]="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    string out;out.reserve((bytes.size()+2)/3*4);
+    for(size_t i=0;i<bytes.size();i+=3) {
+        unsigned int a=static_cast<unsigned char>(bytes[i]);
+        unsigned int b=i+1<bytes.size()?static_cast<unsigned char>(bytes[i+1]):0;
+        unsigned int c=i+2<bytes.size()?static_cast<unsigned char>(bytes[i+2]):0;
+        unsigned int bits=(a<<16)|(b<<8)|c;
+        out+=alphabet[(bits>>18)&63];out+=alphabet[(bits>>12)&63];
+        out+=i+1<bytes.size()?alphabet[(bits>>6)&63]:'=';
+        out+=i+2<bytes.size()?alphabet[bits&63]:'=';
+    }
+    return out;
+}
+string photoMime(const string& bytes) {
+    if(bytes.size()>2*1024*1024)throw Problem{413,"Фотография должна быть не больше 2 МБ."};
+    auto byte=[&](size_t i){return static_cast<unsigned char>(bytes[i]);};
+    auto validSize=[](unsigned int width,unsigned int height) {
+        if(width==0 || height==0 || width>4096 || height>4096)
+            throw Problem{400,"Выберите фотографию размером до 4096 × 4096 пикселей."};
+    };
+    if(bytes.size()>=45 && bytes.compare(0,8,string("\x89PNG\r\n\x1a\n",8))==0 &&
+       bytes.compare(8,8,string("\0\0\0\x0dIHDR",8))==0 &&
+       bytes.compare(bytes.size()-12,12,string("\0\0\0\0IEND\xae\x42\x60\x82",12))==0) {
+        auto number=[&](size_t i){return (unsigned(byte(i))<<24)|(unsigned(byte(i+1))<<16)|(unsigned(byte(i+2))<<8)|byte(i+3);};
+        validSize(number(16),number(20));return "image/png";
+    }
+    if(bytes.size()>=12 && byte(0)==0xff && byte(1)==0xd8 && byte(bytes.size()-2)==0xff && byte(bytes.size()-1)==0xd9) {
+        size_t pos=2;
+        while(pos+1<bytes.size()) {
+            if(byte(pos++)!=0xff)break;
+            while(pos<bytes.size() && byte(pos)==0xff)++pos;
+            if(pos>=bytes.size())break;
+            unsigned marker=byte(pos++);
+            if(marker==0xda || marker==0xd9)break;
+            if(marker==0x01 || (marker>=0xd0 && marker<=0xd7))continue;
+            if(pos+2>bytes.size())break;
+            size_t length=(unsigned(byte(pos))<<8)|byte(pos+1);
+            if(length<2 || length>bytes.size()-pos)break;
+            bool frame=marker>=0xc0 && marker<=0xcf && marker!=0xc4 && marker!=0xc8 && marker!=0xcc;
+            if(frame && length>=8) {
+                unsigned height=(unsigned(byte(pos+3))<<8)|byte(pos+4);
+                unsigned width=(unsigned(byte(pos+5))<<8)|byte(pos+6);
+                validSize(width,height);return "image/jpeg";
+            }
+            pos+=length;
+        }
+    }
+    throw Problem{400,"Выберите корректную фотографию JPG или PNG."};
+}
+}
+void School::saveTutorPhoto(const string& tutor,const Form& form) {
+    auto uploaded=form.find("_photo_bytes"),remove=form.find("remove_photo");
+    bool hasPhoto=uploaded!=form.end() && !uploaded->second.empty();
+    bool erase=remove!=form.end() && remove->second=="1";
+    if(erase && hasPhoto)throw Problem{400,"Выберите замену фотографии или её удаление."};
+    if(erase) {query("DELETE FROM tutor_photos WHERE tutor=?",{tutor});return;}
+    if(!hasPhoto)return;
+    string mime=photoMime(uploaded->second);
+    query("INSERT INTO tutor_photos(tutor,mime,data_base64) VALUES(?,?,?) ON CONFLICT(tutor) DO UPDATE SET mime=excluded.mime,data_base64=excluded.data_base64",
+          {tutor,mime,encodePhoto(uploaded->second)});
 }

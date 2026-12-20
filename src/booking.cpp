@@ -72,6 +72,11 @@ void School::migrateBooking() {
             if(!migration)throw runtime_error("Missing data/005-catalog.sql");
             ostringstream change;change<<migration.rdbuf();script(change.str());
         }
+        if(query("SELECT version FROM schema_versions WHERE version=6").empty()) {
+            ifstream migration("data/006-tutor-photos.sql");
+            if(!migration)throw runtime_error("Missing data/006-tutor-photos.sql");
+            ostringstream change;change<<migration.rdbuf();script(change.str());
+        }
         script("COMMIT");
     } catch(...) {script("ROLLBACK");throw;}
 }

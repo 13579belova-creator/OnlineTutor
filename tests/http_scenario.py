@@ -4,7 +4,7 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from http.cookiejar import CookieJar
 from pathlib import Path
-import re,sqlite3,sys,subprocess,tempfile,shutil,os,hashlib,secrets,datetime
+import re,sqlite3,sys,subprocess,tempfile,shutil,os,hashlib,secrets,datetime,base64
 project=Path(__file__).resolve().parent.parent
 if len(sys.argv)!=2:
  raise SystemExit('Usage: python tests/http_scenario.py PATH_TO_SCHOOL_EXE')
@@ -17,6 +17,8 @@ with tempfile.TemporaryDirectory(prefix='onlineTutor-http-') as temporary:
   db.execute('PRAGMA foreign_keys=ON')
   db.executescript((fixture/'data/demo.sql').read_text(encoding='utf-8'))
   for migration in sorted((fixture/'data').glob('[0-9]*.sql')):db.executescript(migration.read_text(encoding='utf-8'))
+  # Existing lesson scenarios explicitly opt into fictional fixture tutors.
+  db.execute('UPDATE tutor_visibility SET hidden=0')
   for user,phone in [(200,'79000000051'),(8,'79000000052')]:
    salt=secrets.token_hex(32)
    encoded=hashlib.pbkdf2_hmac('sha256',b'Only for isolated HTTP checks 2026!',bytes.fromhex(salt),600000).hex()
@@ -41,6 +43,19 @@ with tempfile.TemporaryDirectory(prefix='onlineTutor-http-') as temporary:
     if '_csrf' not in data:
      data['_csrf']=next((c.value for c in self.jar if c.name=='ot_csrf'),'')
     req=Request(BASE+'/action',data=urlencode(data).encode(),headers={'Origin':BASE})
+    try:
+     with self.http.open(req) as r:return r.status,r.read().decode(),r.geturl()
+    except HTTPError as r:return r.code,r.read().decode(),r.geturl()
+   def upload(self,data,content,filename='photo.png',mime='image/png'):
+    data=dict(data)
+    if '_csrf' not in data:data['_csrf']=next((c.value for c in self.jar if c.name=='ot_csrf'),'')
+    boundary='onlineTutor'+secrets.token_hex(12)
+    parts=[]
+    for key,value in data.items():
+     parts.append(('--'+boundary+'\r\nContent-Disposition: form-data; name="'+key+'"\r\n\r\n'+str(value)+'\r\n').encode())
+    parts.append(('--'+boundary+'\r\nContent-Disposition: form-data; name="photo"; filename="'+filename+'"\r\nContent-Type: '+mime+'\r\n\r\n').encode()+content+b'\r\n')
+    parts.append(('--'+boundary+'--\r\n').encode())
+    req=Request(BASE+'/action',data=b''.join(parts),headers={'Origin':BASE,'Content-Type':'multipart/form-data; boundary='+boundary})
     try:
      with self.http.open(req) as r:return r.status,r.read().decode(),r.geturl()
     except HTTPError as r:return r.code,r.read().decode(),r.geturl()
@@ -71,6 +86,30 @@ with tempfile.TemporaryDirectory(prefix='onlineTutor-http-') as temporary:
   check(code==200 and 'ЗАЯВКА ПОЛУЧЕНА' in body,'Публичная форма сохраняет заявку и показывает подтверждение')
   admin=Client();admin.get('/?view=login');code,body,_=admin.post({'action':'login','phone':'79000000051','password':password})
   check(code==200 and 'HTTP biology test' in body and 'УПРАВЛЕНИЕ ШКОЛОЙ' in body,'Вошедший администратор видит данные единой заявки')
+  portrait=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0BsAAAAASUVORK5CYII=')
+  photo_form={'action':'newtutor','name':'HTTP photo tutor','subject_id':'1','years':'2','about':'Temporary photo fixture'}
+  code,_,_=student.upload(photo_form,portrait)
+  check(code==403,'HTTP: ученик не загружает фотографию преподавателя')
+  code,_,_=admin.upload(photo_form,portrait)
+  check(code==200,'HTTP: администратор создаёт преподавателя с фотографией через multipart')
+  with sqlite3.connect(fixture/'school.db') as db:
+   pictured=db.execute("select id from users where name='HTTP photo tutor'").fetchone()[0]
+   saved=db.execute('select mime,data_base64 from tutor_photos where tutor=?',(pictured,)).fetchone()
+  code,body,_=visitor.get('/?view=tutor&t='+str(pictured))
+  check(code==200 and 'data:image/png;base64,'+base64.b64encode(portrait).decode() in body,'HTTP: загруженный портрет виден в публичной карточке')
+  edit_photo={'action':'edittutor','tutor':str(pictured),'name':'HTTP photo tutor','years':'3','about':'Edited'}
+  admin.post(edit_photo)
+  with sqlite3.connect(fixture/'school.db') as db:
+   check(db.execute('select mime,data_base64 from tutor_photos where tutor=?',(pictured,)).fetchone()==saved,'HTTP: редактирование без файла не удаляет портрет')
+  invalid=dict(photo_form,name='HTTP invalid photo')
+  code,_,_=admin.upload(invalid,b'<svg onload="alert(1)"/>',filename='fake.jpg',mime='image/jpeg')
+  with sqlite3.connect(fixture/'school.db') as db:
+   check(code==400 and db.execute("select count(*) from users where name='HTTP invalid photo'").fetchone()[0]==0,'HTTP: поддельное изображение отклонено без частичной карточки')
+  code,_,_=admin.upload(invalid,b'x'*(2*1024*1024+1))
+  check(code==413,'HTTP: слишком большой файл отклонён')
+  edit_photo['remove_photo']='1';admin.post(edit_photo)
+  with sqlite3.connect(fixture/'school.db') as db:
+   check(db.execute('select count(*) from tutor_photos where tutor=?',(pictured,)).fetchone()[0]==0,'HTTP: администратор удаляет загруженную фотографию')
   with sqlite3.connect(fixture/'school.db') as db:
    learner=db.execute("select user from credentials where phone='79000000061'").fetchone()[0]
    lead=db.execute("select id from leads where goal='HTTP biology test'").fetchone()[0]

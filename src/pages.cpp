@@ -24,18 +24,18 @@ static string safe(const string& raw) {
 
 static string top() {
     return "<!doctype html><html lang='ru'><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
-           "<title>"+brand+" · Онлайн-школа</title><link rel='icon' href='/web/flower.svg?v=mint3'><link rel='stylesheet' href='/web/style.css?v=mint3'><link rel='stylesheet' href='/web/redesign.css?v=9'><script defer src='/web/app.js?v=5'></script></head><body>";
+           "<title>"+brand+" · Онлайн-школа</title><link rel='icon' href='/web/flower.svg?v=mint3'><link rel='stylesheet' href='/web/style.css?v=mint3'><link rel='stylesheet' href='/web/redesign.css?v=10'><script defer src='/web/app.js?v=6'></script></head><body>";
 }
 
-static string photo(int id) {
-    if (id>22) return "<div class='photo placeholder'>✳</div>";
-    int n = id<=6 ? id-1 : id-7;
-    int cols = id<=6 ? 3 : 4;
-    int rows = id<=6 ? 2 : 4;
-    string x=to_string(100.0*(n%cols)/(cols-1));
-    string y=to_string(100.0*(n/cols)/(rows-1));
-    string group = id<=6 ? "first" : "second";
-    return "<div class='photo "+group+"' style='background-position:"+x+"% "+y+"%'></div>";
+static string photo(School& s,int id) {
+    auto uploaded=s.query("SELECT mime,data_base64 FROM tutor_photos WHERE tutor=?",{to_string(id)});
+    if(!uploaded.empty())
+        return "<img class='photo uploaded-photo' src='data:"+safe(uploaded[0][0])+";base64,"+safe(uploaded[0][1])+"' alt='' loading='lazy'>";
+    return "<div class='photo placeholder' aria-hidden='true'><svg width='64' height='64' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.3'><circle cx='12' cy='8' r='4'/><path d='M4 22v-2a8 8 0 0 1 16 0v2'/></svg></div>";
+}
+static string photoField(bool editable=false) {
+    return string("<label class='photo-upload'>Фотография преподавателя<input type='file' name='photo' accept='image/jpeg,image/png' data-photo-input><small data-photo-status>JPG или PNG, до 2 МБ и 4096 × 4096 пикселей. Можно добавить позже.</small><img class='photo-preview' alt='Предпросмотр фотографии' hidden data-photo-preview></label>")+
+        (editable?"<label class='check-photo'><input type='checkbox' name='remove_photo' value='1'>Удалить текущую фотографию</label>":"");
 }
 
 static string grades(int chosen) {
@@ -45,8 +45,8 @@ static string grades(int chosen) {
     return h.str()+"</select>";
 }
 
-static string beginForm(const string& uid, string id="") {
-    return "<form method='post' action='/action'><input type='hidden' name='u' value='"+uid+"'>"
+static string beginForm(const string& uid,string id="",bool upload=false) {
+    return string("<form method='post' action='/action'")+(upload?" enctype='multipart/form-data'":"")+"><input type='hidden' name='u' value='"+uid+"'>"
            "<input type='hidden' name='id' value='"+id+"'><input type='hidden' name='_csrf' value='"+safe(renderCsrf)+"'>";
 }
 
@@ -83,10 +83,10 @@ static string addPeople(School& s,const string& uid) {
     auto subjects=s.publicSubjects();
     if(subjects.empty())h<<"<p>Сначала добавьте предмет в разделе «Предметы».</p>";
     else {
-        h<<beginForm(uid)<<"<h3>Преподаватель</h3><label>Имя<input required name='name' maxlength='45'></label><label>Первый предмет<select name='subject_id' required>";
+        h<<beginForm(uid,"",true)<<"<h3>Преподаватель</h3><label>Имя<input required name='name' maxlength='45'></label><label>Первый предмет<select name='subject_id' required>";
         for(const Row& x:subjects)h<<"<option value='"<<x[0]<<"'>"<<safe(x[1])<<"</option>";
         h<<"</select></label><label>Стаж, лет<input name='years' type='number' required min='0' max='80'></label>"
-          <<"<label>О преподавателе<textarea name='about' maxlength='300'></textarea></label><small>Другие предметы можно закрепить после добавления.</small><button name='action' value='newtutor'>Добавить преподавателя</button></form>";
+          <<"<label>О преподавателе<textarea name='about' maxlength='300'></textarea></label>"<<photoField()<<"<small>Другие предметы можно закрепить после добавления.</small><button name='action' value='newtutor'>Добавить преподавателя</button></form>";
     }
     return h.str()+"</div></details>";
 }
@@ -161,7 +161,7 @@ static string teacherCard(School& s,const Row& t,int user,const string& context=
     if(context.empty()) {for(const Row& subject:subjects)if(subject[0]!="1" && subject[0]!="2")minimum=1000;}
     else minimum=(context=="1" || context=="2")?1500:1000;
     string rate=((minimum==1500 || (context.empty() && subjects.size()>1))?"от ":"")+to_string(minimum)+" ₽";
-    h<<"<article class='card teacher-card'><a class='portrait' href='"<<url("tutor",user,"&amp;t="+t[0]+subjectSuffix)<<"'>"<<photo(integer(t[0]))<<"<span class='chip'>"<<safe(t[2])<<"</span></a>"
+    h<<"<article class='card teacher-card'><a class='portrait' href='"<<url("tutor",user,"&amp;t="+t[0]+subjectSuffix)<<"'>"<<photo(s,integer(t[0]))<<"<span class='chip'>"<<safe(t[2])<<"</span></a>"
       <<"<div class='cardtext'><h3>"<<safe(t[1])<<"</h3><p class='meta'>Опыт преподавания: "<<t[3]<<" лет</p><p>"<<safe(t[4])<<"</p>"
       <<"<p class='base-price'>"<<rate<<" <small>/ индивидуальное занятие</small></p><div class='cardbottom'><small>"<<(slots.empty()?"Время подберёт администратор":"Есть свободные часы")<<"</small><a class='link' href='"<<url("tutor",user,"&amp;t="+t[0]+subjectSuffix)<<"'>Подробнее ↗</a></div></div></article>";
     return h.str();
@@ -174,17 +174,27 @@ static string inquiryForm(int user,const string& tutor="",const string& slot="",
         "<p class='form-note'>Администратор свяжется с вами и согласует занятие. Выбор часа — пожелание, а не подтверждённая запись.</p>"
         "<button name='action' value='inquire'>Оставить заявку ↗</button></form>";
 }
-static string directContacts() {
+static string contactLinks() {
     ifstream input("data/contacts.txt");
-    string telegram,vk;getline(input,telegram);getline(input,vk);
-    if(!telegram.empty() && telegram.back()=='\r') telegram.pop_back();
-    if(!vk.empty() && vk.back()=='\r') vk.pop_back();
+    string telegram,vk,phone;getline(input,telegram);getline(input,vk);getline(input,phone);
+    for(string* value:{&telegram,&vk,&phone})if(!value->empty() && value->back()=='\r')value->pop_back();
     auto link=[](const string& value,const string& prefix,const string& title) {
-        if(value.rfind(prefix,0)!=0) return string("<button type='button' disabled>")+title+"</button>";
-        return string("<a class='social-button' target='_blank' rel='noopener noreferrer' href='")+safe(value)+"'>"+title+" ↗</a>";
+        if(value.rfind(prefix,0)!=0)return string("<button type='button' disabled>")+title+"</button>";
+        return string("<a class='social-button' target='_blank' rel='noopener noreferrer' href='")+safe(value)+"'>"+title+"</a>";
     };
-    return "<aside class='direct-contacts'><span class='eyebrow'>ИЛИ</span><h3>Удобнее написать?</h3><p>Обсудим вашу задачу в переписке.</p><div class='social-links'>"+link(telegram,"https://t.me/","Telegram")+link(vk,vk.rfind("https://vk.ru/",0)==0?"https://vk.ru/":"https://vk.com/","ВКонтакте")+"</div></aside>";
+    string digits;for(unsigned char c:phone)if(c>='0' && c<='9')digits+=char(c);
+    if(digits.size()==11 && digits[0]=='8')digits[0]='7';
+    string telephone=digits.size()>=10 && digits.size()<=15?
+        "<a class='contact-phone' href='tel:+"+digits+"'><span>Телефон</span><strong>"+safe(phone)+"</strong></a>":"";
+    return "<div class='contact-options'>"+telephone+"<div class='social-links'>"+link(telegram,"https://t.me/","Telegram")+link(vk,vk.rfind("https://vk.ru/",0)==0?"https://vk.ru/":"https://vk.com/","ВКонтакте")+"</div></div>";
 }
+static string directContacts() {
+    return "<aside class='direct-contacts'><span class='eyebrow'>ИЛИ</span><h3>Удобнее написать?</h3><p>Обсудим вашу задачу в переписке.</p>"+contactLinks()+"</aside>";
+}
+static string contactsDialog() {
+    return "<dialog id='contacts-dialog' class='contacts-dialog' aria-labelledby='contacts-title'><button type='button' class='contacts-close light' data-close-contacts aria-label='Закрыть контакты'>×</button><h2 id='contacts-title'>Контакты школы</h2><p>Позвоните или напишите — обсудим занятия и подберём преподавателя.</p>"+contactLinks()+"</dialog>";
+}
+
 static string contactPanel(int user) {
     return "<section class='consultation-block'><div class='consultation-form'><span class='eyebrow'>ПОДБЕРЁМ ПРЕПОДАВАТЕЛЯ ПОД ВАШУ ЦЕЛЬ</span><h2>Начнём со знакомства?</h2>"+inquiryForm(user)+"</div>"+directContacts()+"</section>";
 }
@@ -228,7 +238,7 @@ static string publicHome(School&,int user) {
     return h.str();
 }
 static string examsPage(int user) {
-    return "<section class='page-intro'><span class='eyebrow'>ЕГЭ И ОГЭ</span><h1>Готовимся к экзаменам.<br><em>Шаг за шагом.</em></h1><p>Начинаем с цели и текущих знаний. Затем преподаватель составляет план подготовки, даёт практику и отслеживает продвижение.</p></section><div class='learning-formats'><article class='feature mint'><h2>Индивидуально</h2><p>Подготовка по школьным предметам с программой под уровень и цель ученика.</p></article><article class='feature lilac'><h2>В группе</h2><p>Математика и физика для ОГЭ и ЕГЭ. От двух занятий в неделю, домашние задания и ежемесячный пробный экзамен.</p></article></div><section class='section-block about-school'><div><h2>Видим прогресс.<br>Меняем план,<br>если нужно.</h2></div><div><p>Преподаватель проверяет задания и остаётся на связи. Раз в месяц родители получают отчёт об успехах и сложностях, а также рекомендации.</p><p>Если выбранная программа не даёт результата, корректируем её под ученика.</p></div></section><section class='contact-banner'><div><span class='eyebrow'>СНАЧАЛА ПОЗНАКОМИМСЯ</span><h2>Бесплатное пробное<br>на 30 минут</h2><p>Знакомство, небольшая проверка знаний и план подготовки.</p></div><a class='link' href='"+url("apply",user)+"'>Оставить заявку ↗</a></section>";
+    return "<section class='page-intro'><span class='eyebrow'>ЕГЭ И ОГЭ</span><h1>Готовимся к экзаменам.<br><em>Шаг за шагом.</em></h1><p>Начинаем с цели и текущих знаний. Затем преподаватель составляет план подготовки, даёт практику и отслеживает продвижение.</p></section><div class='learning-formats'><article class='feature mint'><h2>Индивидуально</h2><p>Подготовка по школьным предметам с программой под уровень и цель ученика.</p></article><article class='feature lilac'><h2>В группе</h2><p>Математика и физика для ОГЭ и ЕГЭ. От двух занятий в неделю, домашние задания и ежемесячный пробный экзамен.</p></article></div><section class='section-block about-school'><div><h2>Видим прогресс.<br>Меняем план,<br>если нужно.</h2></div><div><p>Преподаватель проверяет задания и остаётся на связи. Раз в месяц родители получают отчёт об успехах и сложностях, а также рекомендации.</p><p>Если выбранная программа не даёт результата, корректируем её под ученика.</p></div></section><section class='contact-banner'><div><span class='eyebrow'>СНАЧАЛА ПОЗНАКОМИМСЯ</span><h2>Бесплатное пробное занятие<br>на 30 минут</h2><p>Знакомство, небольшая проверка знаний и план подготовки.</p></div><a class='link' href='"+url("apply",user)+"'>Оставить заявку ↗</a></section>";
 }
 static string publicCatalog(School& s,int user,Form& f) {
     string subject=f["subject"];
@@ -253,7 +263,7 @@ static string tutorDetails(School& s,int user,Form& f) {
     string id=to_string(integer(f["t"]));
     Row t=s.publicTutor(id,f["subject_id"]);
     ostringstream h;
-    h<<"<a class='back' href='"<<url("tutors",user)<<"'>← Все преподаватели</a><div class='split tutor-detail'><article class='card'><div class='portrait'>"<<photo(integer(id))<<"<span class='chip'>"<<safe(t[2])<<"</span></div><div class='cardtext'><h1>"<<safe(t[1])<<"</h1><p>Опыт преподавания: "<<t[3]<<" лет</p><p>"<<safe(t[4])<<"</p><p>"<<((t[5]=="1" || t[5]=="2")?"Индивидуальные и групповые занятия":"Индивидуальные занятия")<<"</p></div></article>"
+    h<<"<a class='back' href='"<<url("tutors",user)<<"'>← Все преподаватели</a><div class='split tutor-detail'><article class='card'><div class='portrait'>"<<photo(s,integer(id))<<"<span class='chip'>"<<safe(t[2])<<"</span></div><div class='cardtext'><h1>"<<safe(t[1])<<"</h1><p>Опыт преподавания: "<<t[3]<<" лет</p><p>"<<safe(t[4])<<"</p><p>"<<((t[5]=="1" || t[5]=="2")?"Индивидуальные и групповые занятия":"Индивидуальные занятия")<<"</p></div></article>"
       <<"<section class='panel'><span class='eyebrow'>ЗНАКОМСТВО С ПРЕПОДАВАТЕЛЕМ</span><h2>Выберите удобный час</h2><p>Время указано по часам компьютера школы. Бесплатное пробное длится 30 минут: знакомство, небольшая проверка знаний и план обучения. Запись подтвердит администратор.</p>"
       <<"<form method='get' class='month-filter'><input type='hidden' name='view' value='tutor'><input type='hidden' name='u' value='"<<user<<"'><input type='hidden' name='t' value='"<<id<<"'><label>Предмет<select name='subject_id'>";
     for(const Row& subject:s.publicSubjects(id))h<<"<option value='"<<subject[0]<<"'"<<(subject[0]==t[5]?" selected":"")<<">"<<safe(subject[1])<<"</option>";
@@ -309,8 +319,8 @@ static string authPage(int user,Form& f) {
     if(!f["_error"].empty()) h<<"<p class='auth-error' role='alert'>"<<safe(f["_error"])<<"</p>";
     h<<beginForm(to_string(user));
     if(registration) h<<"<label>Ваше имя<input name='name' required autocomplete='name' maxlength='60'></label>";
-    h<<"<label>Телефон<input type='tel' name='phone' autocomplete='tel' required maxlength='40'></label><label>Пароль<input type='password' name='password' required autocomplete='"<<(registration?"new-password":"current-password")<<"' maxlength='128'"<<(registration?" minlength='15'":"")<<"></label>";
-    if(registration) h<<"<small>От 15 до 128 символов. Можно использовать фразу с пробелами.</small><label>Повторите пароль<input type='password' name='password_again' autocomplete='new-password' required minlength='15' maxlength='128'></label>";
+    h<<"<label>Телефон<input type='tel' name='phone' autocomplete='tel' required maxlength='40'></label><label>Пароль<input type='password' name='password' required autocomplete='"<<(registration?"new-password":"current-password")<<"' maxlength='128'"<<(registration?" minlength='4'":"")<<"></label>";
+    if(registration) h<<"<small>От 4 до 128 символов. Можно использовать фразу с пробелами.</small><label>Повторите пароль<input type='password' name='password_again' autocomplete='new-password' required minlength='4' maxlength='128'></label>";
     h<<"<button name='action' value='"<<(registration?"register":"login")<<"'>"<<(registration?"Создать кабинет":"Войти")<<"</button></form><p class='auth-switch'><a class='text-link' href='"<<url(registration?"login":"register")<<"'>"<<(registration?"Уже есть кабинет? Войти":"Нет кабинета? Зарегистрироваться")<<"</a></p>";
     if(f["_demo"]=="1") h<<"<p class='auth-switch'><a class='text-link' href='"<<url("demo")<<"'>Учебные профили для защиты</a></p>";
     return h.str()+"</section></section>";
@@ -385,7 +395,7 @@ static string adminPeople(School& s,int user) {
     h<<addPeople(s,uid)<<"<h2 class='history'>Преподаватели</h2><p class='section-note'>Можно закрепить несколько предметов. Удаление скрывает карточку и новые заявки; история и назначенные занятия сохраняются.</p><div class='people-list'>";
     for(const Row& t:s.query("SELECT c.tutor,c.name,c.years,c.about,ifnull(v.hidden,0) FROM catalog c LEFT JOIN tutor_visibility v ON v.tutor=c.tutor ORDER BY ifnull(v.hidden,0),c.tutor")) {
         auto subjects=s.query("SELECT s.id,s.title,ifnull(v.hidden,0) FROM tutor_subject_links l JOIN subjects s ON s.id=l.subject LEFT JOIN subject_visibility v ON v.subject=s.id WHERE l.tutor=? ORDER BY s.title",{t[0]});
-        h<<"<article class='panel tutor-management'><h3>"<<safe(t[1])<<"</h3><p>Кабинет № "<<t[0]<<" · "<<(t[4]=="1"?"Удалён из каталога":"Активен")<<"</p><div class='subject-bindings'>";
+        h<<"<article class='panel tutor-management'><div class='tutor-admin-portrait'>"<<photo(s,integer(t[0]))<<"</div><h3>"<<safe(t[1])<<"</h3><p>Кабинет № "<<t[0]<<" · "<<(t[4]=="1"?"Удалён из каталога":"Активен")<<"</p><div class='subject-bindings'>";
         if(subjects.empty())h<<"<p>Нет предметов. Карточка появится на сайте после назначения предмета.</p>";
         for(const Row& subject:subjects)h<<beginForm(uid)<<"<input type='hidden' name='tutor' value='"<<t[0]<<"'><input type='hidden' name='subject_id' value='"<<subject[0]<<"'><span>"<<safe(subject[1])<<(subject[2]=="1"?" · скрыт":"")<<"</span><button class='light' name='action' value='unassignsubject' data-confirm='Открепить предмет? История занятий сохранится.'>Открепить</button></form>";
         h<<"</div>";
@@ -395,7 +405,7 @@ static string adminPeople(School& s,int user) {
             for(const Row& subject:available)h<<"<option value='"<<subject[0]<<"'>"<<safe(subject[1])<<"</option>";
             h<<"</select></label><button name='action' value='assignsubject'>Закрепить предмет</button></form>";
         }
-        h<<"<details><summary>Изменить карточку</summary>"<<beginForm(uid)<<"<input type='hidden' name='tutor' value='"<<t[0]<<"'><label>Имя<input name='name' required maxlength='45' value='"<<safe(t[1])<<"'></label><label>Стаж, лет<input name='years' required type='number' min='0' max='80' value='"<<t[2]<<"'></label><label>О преподавателе<textarea name='about' maxlength='1000'>"<<safe(t[3])<<"</textarea></label><button name='action' value='edittutor'>Сохранить карточку</button></form></details>"
+        h<<"<details><summary>Изменить карточку</summary>"<<beginForm(uid,"",true)<<"<input type='hidden' name='tutor' value='"<<t[0]<<"'><label>Имя<input name='name' required maxlength='45' value='"<<safe(t[1])<<"'></label><label>Стаж, лет<input name='years' required type='number' min='0' max='80' value='"<<t[2]<<"'></label><label>О преподавателе<textarea name='about' maxlength='1000'>"<<safe(t[3])<<"</textarea></label>"<<photoField(true)<<"<button name='action' value='edittutor'>Сохранить карточку</button></form></details>"
           <<beginForm(uid)<<"<input type='hidden' name='tutor' value='"<<t[0]<<"'><button class='light' name='action' value='"<<(t[4]=="1"?"restoretutor":"hidetutor")<<"' data-confirm='"<<(t[4]=="1"?"Вернуть преподавателя в каталог?":"Убрать преподавателя из каталога? Назначенные занятия сохранятся.")<<"'>"<<(t[4]=="1"?"Вернуть преподавателя":"Удалить из каталога")<<"</button></form></article>";
     }
     h<<"</div><h2 class='history'>Кабинеты учеников</h2>";
@@ -534,7 +544,7 @@ string page(School& s,int user,Form f) {
     else if(view=="apply") h<<applyPage(s,user,f);
     else if(view=="thanks") h<<"<section class='thanks panel'><span class='thank-flower'>✳</span><span class='eyebrow'>ЗАЯВКА ПОЛУЧЕНА</span><h1>Давайте<br><em>познакомимся!</em></h1><p>Администратор свяжется с вами по указанному номеру. Если вы выбрали час, он будет согласован перед подтверждением.</p><a class='link' href='"<<url("home",user)<<"'>На главную ↗</a></section>";
     else h<<publicHome(s,user);
-    h<<"</main><footer class='site-footer'><div class='wrap footer-main'><a class='brand' href='"<<url("home",user)<<"'>onlineTutor<span>Учимся понимать.</span></a><div><a href='"<<url("subjects",user)<<"'>Предметы</a><a href='"<<url("tutors",user)<<"'>Преподаватели</a><a href='"<<url("apply",user)<<"'>Связаться с администратором</a></div></div><p class='wrap demo-note'>Локальная учебная версия. Демонстрационные преподаватели вымышлены. Используйте вымышленные данные при проверке.</p></footer></body></html>";
+    h<<"</main><footer class='site-footer'><div class='wrap footer-main'><a class='brand' href='"<<url("home",user)<<"'>onlineTutor<span>Лёгкий путь к знаниям.</span></a><div><a href='"<<url("subjects",user)<<"'>Предметы</a><a href='"<<url("tutors",user)<<"'>Преподаватели</a><button type='button' class='footer-contact-link' data-open-contacts aria-haspopup='dialog' aria-controls='contacts-dialog'>Связаться с администратором</button></div></div><p class='wrap demo-note'>Локальная учебная версия. Демонстрационные преподаватели вымышлены. Используйте вымышленные данные при проверке.</p></footer>"<<contactsDialog()<<"</body></html>";
     return h.str();
 }
 string errorPage(int user,const string& message) {

@@ -7,6 +7,8 @@ using namespace std;
 static void check(bool passed,const string& name) {if(!passed)throw runtime_error("FAIL: "+name);cout<<"OK  "<<name<<endl;}
 int runCatalogTests() {
     School s(":memory:");
+    check(s.publicTutors().empty(),"В новой базе вымышленные репетиторы удалены из публичного каталога");
+    s.query("UPDATE tutor_visibility SET hidden=0");
     auto denied=[&](int user,Form f,int code){try{s.act(user,f);}catch(const Problem& p){return p.code==code;}return false;};
     for(int user:{0,101,8})check(denied(user,{{"action","newsubject"},{"title","Логика"}},403) && denied(user,{{"action","assignsubject"},{"tutor","8"},{"subject_id","1"}},403) && denied(user,{{"action","hidesubject"},{"subject_id","1"}},403) && denied(user,{{"action","edittutor"},{"tutor","8"},{"name","Другое имя"},{"years","1"}},403),"Роль "+to_string(user)+" не управляет каталогом прямым вызовом сервера");
     check(s.query("SELECT id FROM subjects WHERE title IN ('Астрономия','ИЗО','Музыка')").empty(),"В новой базе нет астрономии, ИЗО и музыки");
@@ -50,9 +52,35 @@ int runCatalogTests() {
     check(s.publicTutor(tutor,id)[1]=="Новое имя","Редактирование карточки применяется в публичном каталоге");
     s.act(200,{{"action","unassignsubject"},{"tutor",tutor},{"subject_id",id}});
     check(s.publicTutors(id).size()==1,"Открепление единственного предмета скрывает только соответствующего преподавателя");
+
+    const unsigned char pixels[]={0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,0x00,0x00,0x00,0x0d,0x49,0x48,0x44,0x52,0x00,0x00,0x00,0x01,0x00,0x00,0x00,0x01,0x08,0x04,0x00,0x00,0x00,0xb5,0x1c,0x0c,0x02,0x00,0x00,0x00,0x0b,0x49,0x44,0x41,0x54,0x78,0xda,0x63,0xfc,0xff,0x1f,0x00,0x03,0x03,0x02,0x00,0xef,0x9a,0xd0,0x1b,0x00,0x00,0x00,0x00,0x49,0x45,0x4e,0x44,0xae,0x42,0x60,0x82};
+    string png(reinterpret_cast<const char*>(pixels),sizeof(pixels));
+    Form photographed={{"action","newtutor"},{"name","Педагог с фотографией"},{"subject_id","1"},{"years","2"},{"about","Тест"},{"_photo_bytes",png}};
+    check(denied(101,photographed,403),"Ученик не добавляет преподавателя с фотографией");
+    s.act(200,photographed);
+    string pictured=s.one("SELECT id FROM users WHERE name='Педагог с фотографией'")[0];
+    Row saved=s.one("SELECT mime,data_base64 FROM tutor_photos WHERE tutor=?",{pictured});
+    check(saved[0]=="image/png" && saved[1].rfind("iVBORw0KGgo",0)==0 && s.publicTutor(pictured)[1]=="Педагог с фотографией","Фотография сохраняется вместе с новой публичной карточкой");
+    Form edit={{"action","edittutor"},{"tutor",pictured},{"name","Педагог с фотографией"},{"years","3"},{"about","Обновлено"}};
+    s.act(200,edit);
+    check(s.one("SELECT mime,data_base64 FROM tutor_photos WHERE tutor=?",{pictured})==saved,"Редактирование без нового файла сохраняет фотографию");
+    Form invalid=edit;invalid["_photo_bytes"]="<svg onload='alert(1)'/>";invalid["name"]="Не сохранять";
+    check(denied(200,invalid,400) && s.publicTutor(pictured)[1]=="Педагог с фотографией" && s.one("SELECT mime,data_base64 FROM tutor_photos WHERE tutor=?",{pictured})==saved,"SVG отклонён, имя и прежняя фотография не изменились");
+    invalid["_photo_bytes"]=string(2*1024*1024+1,'x');
+    check(denied(200,invalid,413),"Фотография больше двух мегабайт отклонена сервером");
+    invalid["_photo_bytes"]=png;invalid["_photo_bytes"][16]=0x01;
+    check(denied(200,invalid,400),"Изображение с чрезмерными размерами отклонено сервером");
+    Form badNew=photographed;badNew["name"]="Не создавать";badNew["_photo_bytes"]="not an image";
+    check(denied(200,badNew,400) && s.query("SELECT id FROM users WHERE name='Не создавать'").empty(),"Неверный файл не оставляет частично созданного преподавателя");
+    edit["remove_photo"]="1";s.act(200,edit);
+    check(s.query("SELECT tutor FROM tutor_photos WHERE tutor=?",{pictured}).empty(),"Администратор может удалить фотографию");
     auto file=filesystem::temp_directory_path()/("catalog-check-"+to_string(chrono::steady_clock::now().time_since_epoch().count())+".db");
     struct Cleanup {filesystem::path p;~Cleanup(){error_code ec;filesystem::remove(p,ec);}} cleanup{file};
     {School db(file.u8string().c_str());db.act(200,{{"action","hidesubject"},{"subject_id","1"}});db.act(200,{{"action","unassignsubject"},{"tutor","8"},{"subject_id","7"}});}
     {School db(file.u8string().c_str());check(db.one("SELECT hidden FROM subject_visibility WHERE subject=1")[0]=="1" && db.publicSubjects("8").empty(),"Перезапуск сохраняет скрытие и открепление, стартовые данные не возвращают их");}
+    auto photosFile=filesystem::temp_directory_path()/("photo-check-"+to_string(chrono::steady_clock::now().time_since_epoch().count())+".db");
+    Cleanup photoCleanup{photosFile};
+    {School db(photosFile.u8string().c_str());db.act(200,photographed);}
+    {School db(photosFile.u8string().c_str());string who=db.one("SELECT id FROM users WHERE name='Педагог с фотографией'")[0];check(db.one("SELECT mime FROM tutor_photos WHERE tutor=?",{who})[0]=="image/png" && db.publicTutors().size()==1,"После перезапуска фотография сохраняется, а демонстрационные карточки не возвращаются");}
     cout<<"Проверки управления каталогом пройдены."<<endl;return 0;
 }

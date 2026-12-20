@@ -4,7 +4,7 @@
 using namespace std;
 static void check(bool result,const string& name){if(!result)throw runtime_error("FAIL: "+name);cout<<"OK  "<<name<<endl;}
 int runTeachingTests() {
-    School s(":memory:");string day=dateAfter(-2),future=dateAfter(2);
+    School s(":memory:");s.query("UPDATE tutor_visibility SET hidden=0");string day=dateAfter(-2),future=dateAfter(2);
     auto refused=[&](int user,Form f,int code){try{s.act(user,f);}catch(const Problem& p){return p.code==code;}return false;};
     auto lesson=[&](const string& pupil,const string& tutor,const string& hour,const string& format="single",const string& group="") {
         s.act(200,{{"action","newlesson"},{"student",pupil},{"tutor",tutor},{"format",format},{"group_key",group},{"day",day},{"hour",hour},{"duration","60"}});
