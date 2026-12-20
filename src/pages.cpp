@@ -24,7 +24,7 @@ static string safe(const string& raw) {
 
 static string top() {
     return "<!doctype html><html lang='ru'><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
-           "<title>"+brand+" · Онлайн-школа</title><link rel='icon' href='/web/flower.svg?v=mint3'><link rel='stylesheet' href='/web/style.css?v=mint3'><link rel='stylesheet' href='/web/redesign.css?v=10'><script defer src='/web/app.js?v=6'></script></head><body>";
+           "<title>"+brand+" · Онлайн-школа</title><link rel='icon' href='/web/flower.svg?v=mint3'><link rel='stylesheet' href='/web/style.css?v=mint3'><link rel='stylesheet' href='/web/redesign.css?v=11'><script defer src='/web/app.js?v=6'></script></head><body>";
 }
 
 static string photo(School& s,int id) {
