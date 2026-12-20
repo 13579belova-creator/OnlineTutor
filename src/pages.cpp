@@ -218,7 +218,7 @@ static string teacherPricing(School& s,const Row& tutor) {
 static string publicHome(School&,int user) {
     ostringstream h;
     h<<"<section class='landing-hero'><div><h1>Учись спокойно,<br>понимай <em>больше</em></h1>"
-      <<"<p>Школьные предметы, подготовка к ОГЭ и ЕГЭ. Подбираем преподавателя и строим программу под цели вашего ребёнка — от текущих тем до экзамена.</p><div class='actions'><a class='link' href='"<<url("apply",user)<<"'>Бесплатное пробное ↗</a><a class='text-link' href='"<<url("tutors",user)<<"'>Наши репетиторы</a></div>"
+      <<"<p>Школьные предметы, подготовка к ОГЭ и ЕГЭ. Подбираем преподавателя и строим программу под цели вашего ребёнка — от текущих тем до экзамена.</p><div class='actions'><a class='link' href='"<<url("apply",user)<<"'>Бесплатное пробное занятие</a><a class='text-link' href='"<<url("tutors",user)<<"'>Наши репетиторы</a></div>"
       <<"<div class='hero-tags'><span>Любой школьный класс</span><span>Онлайн</span><span>План под вашу цель</span></div></div>"
       <<"<div class='hero-art'><img class='hero-flower' src='/web/flower.svg' alt=''><div class='art-label'>Лёгкий<br><strong>путь к знаниям</strong></div><img class='study-art' src='/web/study.svg' alt='Иллюстрация учёбы'><span class='art-sticker'>С поддержкой на каждом шаге ✳</span></div></section>";
     h<<"<section class='section-block'><div class='sectionhead'><div><span class='eyebrow'>НАША СИСТЕМА ПОДГОТОВКИ</span><h2>План, практика<br>и поддержка.</h2></div><p class='section-aside'>Помогаем ребёнку учиться уверенно<br>и без лишнего напряжения.</p></div><div class='system-grid'>"
