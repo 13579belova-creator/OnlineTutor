@@ -24,7 +24,7 @@ static string safe(const string& raw) {
 
 static string top() {
     return "<!doctype html><html lang='ru'><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
-           "<title>"+brand+" · Онлайн-школа</title><link rel='icon' href='/web/flower.svg?v=mint3'><link rel='stylesheet' href='/web/style.css?v=mint3'><link rel='stylesheet' href='/web/redesign.css?v=7'><script defer src='/web/app.js?v=4'></script></head><body>";
+           "<title>"+brand+" · Онлайн-школа</title><link rel='icon' href='/web/flower.svg?v=mint3'><link rel='stylesheet' href='/web/style.css?v=mint3'><link rel='stylesheet' href='/web/redesign.css?v=8'><script defer src='/web/app.js?v=4'></script></head><body>";
 }
 
 static string photo(int id) {
@@ -170,7 +170,10 @@ static string bookingDialog(int user) {
     return "<dialog id='booking-dialog'><button class='dialog-close light' type='button' data-close aria-label='Закрыть'>×</button><div class='panel'><span class='eyebrow'>ПЕРВЫЙ ШАГ</span><h2>Оставьте заявку</h2><p data-choice></p>"+inquiryForm(user)+"</div></dialog>";
 }
 static string subscriptionNote() {
-    return "<details class='subscription-note'><summary>Абонементы: больше занятий — ниже стоимость</summary><p>5 занятий — скидка 5%, 10 занятий — 10%, 15 занятий — 15%. Скидки действуют на индивидуальные и групповые занятия. Абонемент закрепляется за учеником и преподавателем, срок использования не ограничен. Индивидуальные математика и физика — от 1500 ₽, остальные предметы — 1000 ₽, олимпиадная подготовка — от 2000 ₽, группы — от 750 ₽ за ученика. При отмене менее чем за 2 часа занятие списывается; ровно за 2 часа или раньше — нет. Репетитор фиксирует решение о списании.</p></details>";
+    return "<section class='section-block subscription-highlight' aria-labelledby='subscription-title'><span class='eyebrow'>АБОНЕМЕНТЫ</span><h2 id='subscription-title'>Больше занятий —<br>ниже стоимость</h2><p class='subscription-lead'>Выберите удобное количество занятий и получите скидку на их базовую стоимость.</p>"
+           "<div class='subscription-options'><article class='subscription-option'><span>5 занятий</span><strong>−5%</strong><p>скидка на занятия</p></article><article class='subscription-option'><span>10 занятий</span><strong>−10%</strong><p>скидка на занятия</p></article><article class='subscription-option'><span>15 занятий</span><strong>−15%</strong><p>скидка на занятия</p></article></div>"
+           "<p class='subscription-caption'>Без срока действия. Абонемент закрепляется за учеником и преподавателем.</p>"
+           "<details class='subscription-note'><summary>Все цены и условия</summary><p>5 занятий — скидка 5%, 10 занятий — 10%, 15 занятий — 15%. Скидки действуют на индивидуальные и групповые занятия. Абонемент закрепляется за учеником и преподавателем, срок использования не ограничен. Индивидуальные математика и физика — от 1500 ₽, остальные предметы — 1000 ₽, олимпиадная подготовка — от 2000 ₽, группы — от 750 ₽ за ученика. При отмене менее чем за 2 часа занятие списывается; ровно за 2 часа или раньше — нет. Репетитор фиксирует решение о списании.</p></details></section>";
 }
 static string teacherPricing(School& s,const Row& tutor) {
     ostringstream h;
