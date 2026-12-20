@@ -22,3 +22,26 @@ document.addEventListener('submit', event => {
   const button = event.submitter;
   if (button?.dataset.confirm && !window.confirm(button.dataset.confirm)) event.preventDefault();
 });
+
+
+// Native details handles Enter/Space; dismiss header disclosures consistently.
+const headerMenus = document.querySelectorAll('.site-header details');
+document.addEventListener('click', event => {
+  headerMenus.forEach(menu => {
+    if (menu.open && (!menu.contains(event.target) || event.target.closest('a'))) menu.open = false;
+  });
+});
+document.addEventListener('focusin', event => {
+  headerMenus.forEach(menu => {
+    if (menu.open && !menu.contains(event.target)) menu.open = false;
+  });
+});
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return;
+  headerMenus.forEach(menu => {
+    if (!menu.open) return;
+    const restoreFocus = menu.contains(document.activeElement);
+    menu.open = false;
+    if (restoreFocus) menu.querySelector('summary')?.focus();
+  });
+});

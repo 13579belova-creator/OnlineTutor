@@ -24,7 +24,7 @@ static string safe(const string& raw) {
 
 static string top() {
     return "<!doctype html><html lang='ru'><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
-           "<title>"+brand+" · Онлайн-школа</title><link rel='icon' href='/web/flower.svg?v=mint3'><link rel='stylesheet' href='/web/style.css?v=mint3'><link rel='stylesheet' href='/web/redesign.css?v=8'><script defer src='/web/app.js?v=4'></script></head><body>";
+           "<title>"+brand+" · Онлайн-школа</title><link rel='icon' href='/web/flower.svg?v=mint3'><link rel='stylesheet' href='/web/style.css?v=mint3'><link rel='stylesheet' href='/web/redesign.css?v=9'><script defer src='/web/app.js?v=5'></script></head><body>";
 }
 
 static string photo(int id) {
@@ -124,6 +124,28 @@ static string desk(School& s,const string& uid,const Row& profile) {
 // Public pages and the new booking workflow. The legacy journal stays below its own tab.
 static string url(const string& view,int user=0,const string& extra="") {
     return "/?view="+view+"&amp;u="+to_string(user)+extra;
+}
+static string subjectMenuIcon(const string& title) {
+    string drawing="<path d='M12 5c-3-2-6-2-9 0v14c3-2 6-2 9 0 3-2 6-2 9 0V5c-3-2-6-2-9 0Zm0 0v14'/>";
+    if(title=="Математика") drawing="<path d='M4 6h16M9 6c0 5 0 9-3 12m9-12v10a2 2 0 0 0 2 2h1'/>";
+    else if(title=="Английский язык") drawing="<circle cx='12' cy='12' r='9'/><path d='M3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18Z'/>";
+    else if(title=="Химия") drawing="<path d='M9 3h6m-5 0v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M8 15h8'/>";
+    else if(title=="Физика") drawing="<path d='M5 4v9a7 7 0 0 0 14 0V4h-5v9a2 2 0 0 1-4 0V4ZM5 8h5m4 0h5'/>";
+    else if(title=="Биология") drawing="<path d='M20 4c-9-1-15 2-15 8a6 6 0 0 0 6 6c6 0 9-5 9-14ZM4 21l11-11'/>";
+    else if(title=="Информатика") drawing="<rect x='3' y='4' width='18' height='13' rx='2'/><path d='M1 21h22m-14-4-1 4m8-4 1 4'/>";
+    else if(title=="История") drawing="<circle cx='12' cy='12' r='9'/><path d='M12 7v5l3 2'/>";
+    else if(title=="География") drawing="<circle cx='12' cy='12' r='9'/><path d='m16 8-3 5-5 3 3-5Z'/>";
+    return "<svg width='21' height='21' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true' focusable='false'>"+drawing+"</svg>";
+}
+static string headerTutorsMenu(School& s,int user) {
+    ostringstream h;
+    h<<"<details class='tutors-menu'><summary>Репетиторы<svg class='menu-chevron' width='14' height='14' viewBox='0 0 16 16' fill='none' stroke='currentColor' stroke-width='1.8' aria-hidden='true'><path d='m4 6 4 4 4-4'/></svg></summary><div class='tutors-dropdown'><div class='tutors-subjects'>";
+    Rows subjects=s.publicSubjects();
+    for(const Row& subject:subjects)
+        h<<"<a class='tutors-subject' href='"<<url(subject[2]=="0"?"apply":"tutors",user,(subject[2]=="0"?"&amp;subject_id=":"&amp;subject=")+subject[0])<<"'>"<<subjectMenuIcon(subject[1])<<"<span>"<<safe(subject[1])<<(subject[2]=="0"?"<small>Подбираем преподавателя</small>":"")<<"</span></a>";
+    if(subjects.empty()) h<<"<p class='menu-empty'>Предметы скоро появятся</p>";
+    h<<"</div><div class='tutors-menu-footer'><a class='all-subjects' href='"<<url("subjects",user)<<"'><svg width='20' height='20' viewBox='0 0 24 24' fill='currentColor' aria-hidden='true'><rect x='3' y='3' width='7' height='7' rx='2'/><rect x='14' y='3' width='7' height='7' rx='2'/><rect x='3' y='14' width='7' height='7' rx='2'/><rect x='14' y='14' width='7' height='7' rx='2'/></svg>Все предметы</a><a class='all-tutors' href='"<<url("tutors",user)<<"'>Все репетиторы</a></div></div></details>";
+    return h.str();
 }
 static string when(const string& day,const string& hour) {
     return day.size()==10 ? day.substr(8)+"."+day.substr(5,2)+"."+day.substr(0,4)+(hour.empty()?"":" · "+hour) : "Время не выбрано";
@@ -498,7 +520,7 @@ string page(School& s,int user,Form f) {
     Row profile=user==0?Row{"guest","Посетитель",""}:s.one("SELECT role,name,ifnull(grade,'') FROM users WHERE id=?",{to_string(user)});
     string view=f["view"];
     ostringstream h;
-    h<<top()<<"<header class='site-header'><div class='wrap bar'><a class='brand' href='"<<url("home",user)<<"'><img class='brand-symbol' src='/web/logo.svg' width='38' height='38' alt=''><span class='brand-word'>online<span>Tutor</span></span></a><nav aria-label='Основное меню'><a href='"<<url("home",user)<<"'>О нас</a><a href='"<<url("tutors",user)<<"'>Наши репетиторы</a><a href='"<<url("exams",user)<<"'>ЕГЭ и ОГЭ</a></nav><div class='header-actions'><details class='header-contacts'><summary aria-label='Контакты школы'><svg width='23' height='23' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' aria-hidden='true'><path d='M5 3h4l2 5-3 2c1 3 3 5 6 6l2-3 5 2v4c0 2-2 3-4 2C9 19 5 15 3 7c-1-2 0-4 2-4Z'/></svg></summary>"<<directContacts()<<"</details><a class='login-link' href='"<<url(user==0?"login":"desk",user)<<"'>"<<(user==0?"Войти ↗":safe(profile[1]))<<"</a></div></div></header><main class='wrap'>";
+    h<<top()<<"<header class='site-header'><div class='wrap bar'><a class='brand' href='"<<url("home",user)<<"'><img class='brand-symbol' src='/web/logo.svg' width='38' height='38' alt=''><span class='brand-word'>online<span>Tutor</span></span></a><nav aria-label='Основное меню'><a href='"<<url("home",user)<<"'>О нас</a>"<<headerTutorsMenu(s,user)<<"<a href='"<<url("exams",user)<<"'>ЕГЭ и ОГЭ</a></nav><div class='header-actions'><details class='header-contacts'><summary aria-label='Контакты школы'><svg width='23' height='23' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' aria-hidden='true'><path d='M5 3h4l2 5-3 2c1 3 3 5 6 6l2-3 5 2v4c0 2-2 3-4 2C9 19 5 15 3 7c-1-2 0-4 2-4Z'/></svg></summary>"<<directContacts()<<"</details><a class='login-link' href='"<<url(user==0?"login":"desk",user)<<"'>"<<(user==0?"Войти ↗":safe(profile[1]))<<"</a></div></div></header><main class='wrap'>";
     if(f["_demo"]=="1") h<<"<p class='demo-banner'>Включён режим защиты: доступно учебное переключение профилей без пароля.</p>";
     if(f["ok"]=="1" && view!="thanks") h<<"<p class='success' role='status'>Изменения сохранены</p>";
     if(view=="desk" && user!=0) h<<workspace(s,user,f,profile);
