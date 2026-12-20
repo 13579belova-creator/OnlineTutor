@@ -13,6 +13,7 @@ body{background:var(--milk);color:var(--ink)}body:before{display:none}
 .eyebrow{display:block;font-size:11px;font-weight:700;letter-spacing:1.9px;line-height:1.6;margin-bottom:16px}
 .landing-hero{display:grid;grid-template-columns:1.1fr 1fr;gap:35px;align-items:center;padding:35px 0 65px}
 .landing-hero h1{font-size:clamp(48px,5.6vw,78px);letter-spacing:-4px;line-height:1.02;margin:18px 0 24px}
+.landing-hero h1 em{background:none;color:#756681;font-style:normal;text-decoration:none}
 em{background:none;color:var(--ink);position:relative;text-decoration:underline;text-decoration-color:var(--lavender);text-decoration-thickness:11px;text-underline-offset:0px;text-decoration-skip-ink:none}
 .landing-hero p{font-size:17px;max-width:475px;line-height:1.65}.actions{margin:28px 0;flex-wrap:wrap}
 .link,button{padding:14px 20px;border-radius:16px}.actions .text-link{font-size:13px}

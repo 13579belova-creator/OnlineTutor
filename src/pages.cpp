@@ -24,7 +24,7 @@ static string safe(const string& raw) {
 
 static string top() {
     return "<!doctype html><html lang='ru'><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
-           "<title>"+brand+" · Онлайн-школа</title><link rel='icon' href='/web/flower.svg?v=mint3'><link rel='stylesheet' href='/web/style.css?v=mint3'><link rel='stylesheet' href='/web/redesign.css?v=4'><script defer src='/web/app.js?v=4'></script></head><body>";
+           "<title>"+brand+" · Онлайн-школа</title><link rel='icon' href='/web/flower.svg?v=mint3'><link rel='stylesheet' href='/web/style.css?v=mint3'><link rel='stylesheet' href='/web/redesign.css?v=5'><script defer src='/web/app.js?v=4'></script></head><body>";
 }
 
 static string photo(int id) {
@@ -182,7 +182,7 @@ static string teacherPricing(School& s,const Row& tutor) {
 }
 static string publicHome(School&,int user) {
     ostringstream h;
-    h<<"<section class='landing-hero'><div><h1>Учиться спокойнее.<br>Понимать <em>больше.</em></h1>"
+    h<<"<section class='landing-hero'><div><h1>Учись спокойно,<br>понимай <em>больше</em></h1>"
       <<"<p>Школьные предметы, подготовка к ОГЭ и ЕГЭ. Подбираем преподавателя и строим программу под цели вашего ребёнка — от текущих тем до экзамена.</p><div class='actions'><a class='link' href='"<<url("apply",user)<<"'>Бесплатное пробное ↗</a><a class='text-link' href='"<<url("tutors",user)<<"'>Наши репетиторы</a></div>"
       <<"<div class='hero-tags'><span>Любой школьный класс</span><span>Онлайн</span><span>План под вашу цель</span></div></div>"
       <<"<div class='hero-art'><img class='hero-flower' src='/web/flower.svg' alt=''><div class='art-label'>У каждого свой<br><strong>путь к знаниям</strong></div><img class='study-art' src='/web/study.svg' alt='Иллюстрация учёбы'><span class='art-sticker'>С поддержкой на каждом шаге ✳</span></div></section>";
