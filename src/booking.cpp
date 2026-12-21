@@ -78,6 +78,7 @@ void School::migrateBooking() {
             ostringstream change;change<<migration.rdbuf();script(change.str());
         }
         script("CREATE TABLE IF NOT EXISTS student_tutor_links(student INTEGER NOT NULL REFERENCES users(id), tutor INTEGER NOT NULL REFERENCES tutor_subjects(tutor), PRIMARY KEY(student,tutor))");
+        script("CREATE TABLE IF NOT EXISTS retired_tutors(tutor INTEGER PRIMARY KEY REFERENCES tutor_subjects(tutor))");
         script("COMMIT");
     } catch(...) {script("ROLLBACK");throw;}
 }
@@ -155,7 +156,7 @@ bool School::processBooking(int user, Form& f, const string& role) {
     if (action=="hidetutor" || action=="restoretutor") {
         requireRole("admin");
         string tutor=to_string(integer(f["tutor"]));
-        one("SELECT tutor FROM catalog WHERE tutor=?",{tutor});
+        one("SELECT tutor FROM catalog WHERE tutor=? AND NOT EXISTS(SELECT 1 FROM retired_tutors WHERE tutor=?)",{tutor,tutor});
         query("INSERT INTO tutor_visibility(tutor,hidden) VALUES(?,?) ON CONFLICT(tutor) DO UPDATE SET hidden=excluded.hidden",
               {tutor,action=="hidetutor"?"1":"0"});
         return true;
