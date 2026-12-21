@@ -189,7 +189,7 @@ static string contactLinks() {
     return "<div class='contact-options'>"+telephone+"<div class='social-links'>"+link(telegram,"https://t.me/","Telegram")+link(vk,vk.rfind("https://vk.ru/",0)==0?"https://vk.ru/":"https://vk.com/","ВКонтакте")+"</div></div>";
 }
 static string directContacts() {
-    return "<aside class='direct-contacts'><span class='eyebrow'>ИЛИ</span><h3>Удобнее написать?</h3><p>Обсудим вашу задачу в переписке.</p>"+contactLinks()+"</aside>";
+    return "<aside class='direct-contacts'><h3>Обсудим лично</h3><p>Позвоните или напишите — поможем выбрать занятия и ответим на вопросы.</p>"+contactLinks()+"</aside>";
 }
 static string contactsDialog() {
     return "<dialog id='contacts-dialog' class='contacts-dialog' aria-labelledby='contacts-title'><button type='button' class='contacts-close light' data-close-contacts aria-label='Закрыть контакты'>×</button><h2 id='contacts-title'>Контакты школы</h2><p>Позвоните или напишите — обсудим занятия и подберём преподавателя.</p>"+contactLinks()+"</dialog>";
@@ -325,6 +325,15 @@ static string authPage(int user,Form& f) {
     if(f["_demo"]=="1") h<<"<p class='auth-switch'><a class='text-link' href='"<<url("demo")<<"'>Учебные профили для защиты</a></p>";
     return h.str()+"</section></section>";
 }
+static string tutorRegistrationPage(School& s,int user,Form& f) {
+    ostringstream h;
+    h<<"<section class='auth-layout'><div class='page-intro'><span class='eyebrow'>ПРИСОЕДИНЯЙТЕСЬ К КОМАНДЕ</span><h1>Учите тому,<br><em>что любите.</em></h1><p>Станьте репетитором onlineTutor. Можно начать без опыта преподавания — поможем освоиться и подготовиться к первым занятиям.</p><p>Работайте онлайн, выбирайте удобное расписание и развивайтесь вместе с командой.</p></div><section class='panel'><h2>Анкета преподавателя</h2>";
+    if(!f["_error"].empty()) h<<"<p class='auth-error' role='alert'>"<<safe(f["_error"])<<"</p>";
+    h<<beginForm(to_string(user))<<"<label>Имя и фамилия<input name='name' required maxlength='60' autocomplete='name'></label><label>Предмет<select name='subject_id' required><option value=''>Выберите предмет</option>";
+    for(const Row& subject:s.publicSubjects()) h<<"<option value='"<<subject[0]<<"'>"<<safe(subject[1])<<"</option>";
+    h<<"</select></label><label>Стаж, лет<input type='number' name='years' min='0' max='80' value='0' required></label><label>О себе<textarea name='about' maxlength='1000'></textarea></label><label>Телефон<input type='tel' name='phone' required maxlength='40' autocomplete='tel'></label><label>Пароль<input type='password' name='password' required minlength='4' maxlength='128' autocomplete='new-password'></label><label>Повторите пароль<input type='password' name='password_again' required minlength='4' maxlength='128' autocomplete='new-password'></label><button name='action' value='registertutor'>Создать кабинет преподавателя</button></form><p>Анкета появится в каталоге после проверки администратором.</p><p><a class='text-link' href='"<<url("login",user)<<"'>Уже есть аккаунт? Войти</a></p></section></section>";
+    return h.str();
+}
 static string demoProfiles(School& s) {
     ostringstream h;
     h<<"<section class='page-intro'><span class='eyebrow'>УЧЕБНЫЕ КАБИНЕТЫ</span><h1>Выберите профиль</h1><p>Локальная демонстрация без паролей. Используйте вымышленные контакты.</p></section><div class='profile-grid'>";
@@ -371,15 +380,16 @@ static string adminSubjects(School& s,int user) {
     ostringstream h;string uid=to_string(user);
     h<<"<h2>Предметы</h2><p>Предмет можно показать без репетитора: посетитель оставит заявку на подбор. Удаление скрывает предмет из публичного каталога. История сохраняется.</p>"
       <<beginForm(uid)<<"<label>Название нового предмета<input name='title' required maxlength='60' placeholder='Например, биология'></label><button name='action' value='newsubject'>Добавить предмет</button></form><div class='catalog-management'>";
-    for(const Row& subject:s.query("SELECT s.id,s.title,ifnull(v.hidden,0) FROM subjects s LEFT JOIN subject_visibility v ON v.subject=s.id ORDER BY ifnull(v.hidden,0),s.title")) {
+    for(const Row& subject:s.query("SELECT s.id,s.title,ifnull(v.hidden,0) FROM subjects s LEFT JOIN subject_visibility v ON v.subject=s.id WHERE NOT EXISTS(SELECT 1 FROM retired_subjects r WHERE r.subject=s.id) ORDER BY ifnull(v.hidden,0),s.title")) {
         h<<"<article class='panel'><h3>"<<safe(subject[1])<<"</h3><p>"<<(subject[2]=="1"?"Удалён из каталога":"На сайте")<<"</p>";
         auto tutors=s.query("SELECT u.name,ifnull(v.hidden,0) FROM tutor_subject_links l JOIN users u ON u.id=l.tutor LEFT JOIN tutor_visibility v ON v.tutor=l.tutor WHERE l.subject=? ORDER BY u.name",{subject[0]});
         if(tutors.empty())h<<"<p>Репетиторов пока нет — можно принимать заявки на подбор.</p>";
         for(const Row& tutor:tutors)h<<"<p>"<<safe(tutor[0])<<(tutor[1]=="1"?" · скрыт":"")<<"</p>";
         h<<beginForm(uid)<<"<input type='hidden' name='subject_id' value='"<<subject[0]<<"'><label>Название<input name='title' required maxlength='60' value='"<<safe(subject[1])<<"'></label><button class='light' name='action' value='renamesubject'>Сохранить название</button></form>"
           <<beginForm(uid)<<"<input type='hidden' name='subject_id' value='"<<subject[0]<<"'><button class='light' name='action' value='"<<(subject[2]=="1"?"restoresubject":"hidesubject")<<"' data-confirm='"<<(subject[2]=="1"?"Вернуть предмет на сайт?":"Убрать предмет с сайта? История занятий сохранится.")<<"'>"<<(subject[2]=="1"?"Вернуть на сайт":"Удалить с сайта")<<"</button></form>";
+        h<<beginForm(uid)<<"<input type='hidden' name='subject_id' value='"<<subject[0]<<"'><button class='light' name='action' value='deletesubject' data-confirm='Удалить предмет окончательно? История занятий сохранится.'>Удалить окончательно</button></form>";
         if(subject[2]!="1") {
-            auto candidates=s.query("SELECT c.tutor,c.name,ifnull(v.hidden,0) FROM catalog c LEFT JOIN tutor_visibility v ON v.tutor=c.tutor WHERE NOT EXISTS(SELECT 1 FROM tutor_subject_links l WHERE l.tutor=c.tutor AND l.subject=?) ORDER BY c.name",{subject[0]});
+            auto candidates=s.query("SELECT c.tutor,c.name,ifnull(v.hidden,0) FROM catalog c LEFT JOIN tutor_visibility v ON v.tutor=c.tutor WHERE NOT EXISTS(SELECT 1 FROM retired_tutors r WHERE r.tutor=c.tutor) AND NOT EXISTS(SELECT 1 FROM tutor_subject_links l WHERE l.tutor=c.tutor AND l.subject=?) ORDER BY c.name",{subject[0]});
             if(!candidates.empty()) {
                 h<<beginForm(uid)<<"<input type='hidden' name='catalog_from' value='subjects'><input type='hidden' name='subject_id' value='"<<subject[0]<<"'><label>Закрепить репетитора<select name='tutor' required>";
                 for(const Row& tutor:candidates)h<<"<option value='"<<tutor[0]<<"'>"<<safe(tutor[1])<<(tutor[2]=="1"?" · скрыт":"")<<"</option>";
@@ -393,7 +403,7 @@ static string adminSubjects(School& s,int user) {
 static string adminPeople(School& s,int user) {
     ostringstream h;string uid=to_string(user);
     h<<addPeople(s,uid)<<"<h2 class='history'>Преподаватели</h2><p class='section-note'>Можно закрепить несколько предметов. Удаление скрывает карточку и новые заявки; история и назначенные занятия сохраняются.</p><div class='people-list'>";
-    for(const Row& t:s.query("SELECT c.tutor,c.name,c.years,c.about,ifnull(v.hidden,0) FROM catalog c LEFT JOIN tutor_visibility v ON v.tutor=c.tutor ORDER BY ifnull(v.hidden,0),c.tutor")) {
+    for(const Row& t:s.query("SELECT c.tutor,c.name,c.years,c.about,ifnull(v.hidden,0) FROM catalog c LEFT JOIN tutor_visibility v ON v.tutor=c.tutor WHERE NOT EXISTS(SELECT 1 FROM retired_tutors r WHERE r.tutor=c.tutor) ORDER BY ifnull(v.hidden,0),c.tutor")) {
         auto subjects=s.query("SELECT s.id,s.title,ifnull(v.hidden,0) FROM tutor_subject_links l JOIN subjects s ON s.id=l.subject LEFT JOIN subject_visibility v ON v.subject=s.id WHERE l.tutor=? ORDER BY s.title",{t[0]});
         h<<"<article class='panel tutor-management'><div class='tutor-admin-portrait'>"<<photo(s,integer(t[0]))<<"</div><h3>"<<safe(t[1])<<"</h3><p>Кабинет № "<<t[0]<<" · "<<(t[4]=="1"?"Удалён из каталога":"Активен")<<"</p><div class='subject-bindings'>";
         if(subjects.empty())h<<"<p>Нет предметов. Карточка появится на сайте после назначения предмета.</p>";
@@ -406,11 +416,17 @@ static string adminPeople(School& s,int user) {
             h<<"</select></label><button name='action' value='assignsubject'>Закрепить предмет</button></form>";
         }
         h<<"<details><summary>Изменить карточку</summary>"<<beginForm(uid,"",true)<<"<input type='hidden' name='tutor' value='"<<t[0]<<"'><label>Имя<input name='name' required maxlength='45' value='"<<safe(t[1])<<"'></label><label>Стаж, лет<input name='years' required type='number' min='0' max='80' value='"<<t[2]<<"'></label><label>О преподавателе<textarea name='about' maxlength='1000'>"<<safe(t[3])<<"</textarea></label>"<<photoField(true)<<"<button name='action' value='edittutor'>Сохранить карточку</button></form></details>"
-          <<beginForm(uid)<<"<input type='hidden' name='tutor' value='"<<t[0]<<"'><button class='light' name='action' value='"<<(t[4]=="1"?"restoretutor":"hidetutor")<<"' data-confirm='"<<(t[4]=="1"?"Вернуть преподавателя в каталог?":"Убрать преподавателя из каталога? Назначенные занятия сохранятся.")<<"'>"<<(t[4]=="1"?"Вернуть преподавателя":"Удалить из каталога")<<"</button></form></article>";
+          <<beginForm(uid)<<"<input type='hidden' name='tutor' value='"<<t[0]<<"'><button class='light' name='action' value='"<<(t[4]=="1"?"restoretutor":"hidetutor")<<"' data-confirm='"<<(t[4]=="1"?"Вернуть преподавателя в каталог?":"Убрать преподавателя из каталога? Назначенные занятия сохранятся.")<<"'>"<<(t[4]=="1"?"Вернуть преподавателя":"Удалить из каталога")<<"</button></form>"<<beginForm(uid)<<"<input type='hidden' name='tutor' value='"<<t[0]<<"'><button class='light' name='action' value='deletetutor' data-confirm='Удалить преподавателя окончательно? Доступ будет закрыт, история сохранится.'>Удалить окончательно</button></form></article>";
     }
     h<<"</div><h2 class='history'>Кабинеты учеников</h2>";
-    for(const Row& pupil:s.query("SELECT u.id,u.name,ifnull(c.phone,'') FROM users u LEFT JOIN credentials c ON c.user=u.id WHERE u.role='student' ORDER BY u.id"))
-        h<<"<article class='panel person-row'><div><h3>"<<safe(pupil[1])<<"</h3><p>Кабинет № "<<pupil[0]<<" · "<<(pupil[2].empty()?"Телефон для входа не настроен":"+"+safe(pupil[2]))<<"</p></div></article>";
+    for(const Row& pupil:s.query("SELECT u.id,u.name,ifnull(c.phone,'') FROM users u LEFT JOIN credentials c ON c.user=u.id WHERE u.role='student' ORDER BY u.id")) {
+        h<<"<article class='panel'><h3>"<<safe(pupil[1])<<"</h3><p>Кабинет № "<<pupil[0]<<" · "<<(pupil[2].empty()?"Телефон для входа не настроен":"+"+safe(pupil[2]))<<"</p>";
+        for(const Row& tutor:s.query("SELECT u.id,u.name FROM student_tutor_links l JOIN users u ON u.id=l.tutor WHERE l.student=? ORDER BY u.name",{pupil[0]}))
+            h<<beginForm(uid)<<"<input type='hidden' name='student' value='"<<pupil[0]<<"'><input type='hidden' name='tutor' value='"<<tutor[0]<<"'><span>"<<safe(tutor[1])<<"</span><button class='light' name='action' value='detachstudent'>Открепить</button></form>";
+        h<<beginForm(uid)<<"<input type='hidden' name='student' value='"<<pupil[0]<<"'><label>Преподаватель<select name='tutor' required><option value=''>Выберите преподавателя</option>";
+        for(const Row& tutor:s.publicTutors())h<<"<option value='"<<tutor[0]<<"'>"<<safe(tutor[1])<<" · "<<safe(tutor[2])<<"</option>";
+        h<<"</select></label><button name='action' value='attachstudent'>Прикрепить ученика</button></form></article>";
+    }
     return h.str();
 }
 
@@ -509,7 +525,7 @@ static string workspace(School& s,int user,Form& f,const Row& profile) {
     nav("",role=="admin"?"Входящие заявки":"Моё расписание");
     if(role=="admin") {nav("subjects","Предметы");nav("people","Преподаватели и ученики");nav("regular","Расписание");nav("trials","Пробные занятия");nav("weekly","Итоги недели");}
     nav("packages","Абонементы");
-    if(role=="tutor") nav("availability","Свободные часы");
+    if(role=="tutor") {nav("availability","Свободные часы");nav("profile","Моя анкета");nav("pupils","Мои ученики");}
     if(f["_demo"]=="1") nav("legacy","Прежний учебный журнал");
     if(f["_demo"]=="1") h<<"<a href='"<<url("demo")<<"'>Сменить учебный профиль ↗</a>";
     h<<beginForm(to_string(user))<<"<button class='light' name='action' value='logout'>Выйти</button></form></aside><section class='workspace-content'>";
@@ -521,6 +537,19 @@ static string workspace(School& s,int user,Form& f,const Row& profile) {
     else if(role=="admin" && tab=="people") h<<adminPeople(s,user);
     else if(role=="admin" && tab=="trials") h<<"<h2 class='history'>Пробные занятия</h2>"<<trialCards(s,user,role);
     else if(role=="admin") h<<"<h2 class='history'>Входящие заявки</h2>"<<adminLeads(s,user);
+    else if(role=="tutor" && tab=="pupils") {
+        h<<"<section class='panel'><h2>Мои ученики</h2>";
+        auto pupils=s.query("SELECT u.name FROM student_tutor_links l JOIN users u ON u.id=l.student WHERE l.tutor=? ORDER BY u.name",{to_string(user)});
+        if(pupils.empty())h<<"<p>Ученики пока не прикреплены.</p>";
+        for(const Row& pupil:pupils)h<<"<p>"<<safe(pupil[0])<<"</p>";
+        h<<"</section>";
+    }
+    else if(role=="tutor" && tab=="profile") {
+        Row info=s.one("SELECT u.name,t.years,t.about FROM users u JOIN tutor_subjects t ON t.tutor=u.id WHERE u.id=?",{to_string(user)});
+        h<<"<section class='panel'><h2>Моя анкета</h2>";
+        if(!s.query("SELECT tutor FROM tutor_visibility WHERE tutor=? AND hidden=1",{to_string(user)}).empty())h<<"<p>Анкета пока не опубликована. Обратитесь к администратору для публикации.</p>";
+        h<<beginForm(to_string(user),"",true)<<"<label>Имя<input name='name' required maxlength='60' value='"<<safe(info[0])<<"'></label><label>Стаж<input type='number' name='years' min='0' max='80' required value='"<<safe(info[1])<<"'></label><label>О себе<textarea name='about' maxlength='1000'>"<<safe(info[2])<<"</textarea></label><label>Фотография<input type='file' name='photo' accept='image/png,image/jpeg'></label><button name='action' value='editownprofile'>Сохранить анкету</button></form></section>";
+    }
     else if(role=="tutor" && tab=="availability") h<<tutorAvailability(s,user,f);
     else h<<"<h2 class='history'>Мои занятия</h2>"<<regularLessons(s,user,role)<<"<h2 class='history'>Пробные занятия</h2>"<<trialCards(s,user,role);
     return h.str()+"</section></div>";
@@ -530,12 +559,13 @@ string page(School& s,int user,Form f) {
     Row profile=user==0?Row{"guest","Посетитель",""}:s.one("SELECT role,name,ifnull(grade,'') FROM users WHERE id=?",{to_string(user)});
     string view=f["view"];
     ostringstream h;
-    h<<top()<<"<header class='site-header'><div class='wrap bar'><a class='brand' href='"<<url("home",user)<<"'><img class='brand-symbol' src='/web/logo.svg' width='38' height='38' alt=''><span class='brand-word'>online<span>Tutor</span></span></a><nav aria-label='Основное меню'><a href='"<<url("home",user)<<"'>О нас</a>"<<headerTutorsMenu(s,user)<<"<a href='"<<url("exams",user)<<"'>ЕГЭ и ОГЭ</a></nav><div class='header-actions'><details class='header-contacts'><summary aria-label='Контакты школы'><svg width='23' height='23' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' aria-hidden='true'><path d='M5 3h4l2 5-3 2c1 3 3 5 6 6l2-3 5 2v4c0 2-2 3-4 2C9 19 5 15 3 7c-1-2 0-4 2-4Z'/></svg></summary>"<<directContacts()<<"</details><a class='login-link' href='"<<url(user==0?"login":"desk",user)<<"'>"<<(user==0?"Войти ↗":safe(profile[1]))<<"</a></div></div></header><main class='wrap'>";
+    h<<top()<<"<header class='site-header'><div class='wrap bar'><a class='brand' href='"<<url("home",user)<<"'><img class='brand-symbol' src='/web/logo.svg' width='38' height='38' alt=''><span class='brand-word'>online<span>Tutor</span></span></a><nav aria-label='Основное меню'><a href='"<<url("home",user)<<"'>О нас</a>"<<headerTutorsMenu(s,user)<<"<a href='"<<url("exams",user)<<"'>ЕГЭ и ОГЭ</a></nav><div class='header-actions'><details class='header-contacts'><summary aria-label='Контакты школы'><svg width='23' height='23' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' aria-hidden='true'><path d='M5 3h4l2 5-3 2c1 3 3 5 6 6l2-3 5 2v4c0 2-2 3-4 2C9 19 5 15 3 7c-1-2 0-4 2-4Z'/></svg></summary>"<<directContacts()<<"</details><a class='tutor-join-link' href='"<<url("tutor-register",user)<<"'>Стать репетитором</a><a class='login-link' href='"<<url(user==0?"login":"desk",user)<<"'>"<<(user==0?"Войти ↗":safe(profile[1]))<<"</a></div></div></header><main class='wrap'>";
     if(f["_demo"]=="1") h<<"<p class='demo-banner'>Включён режим защиты: доступно учебное переключение профилей без пароля.</p>";
     if(f["ok"]=="1" && view!="thanks") h<<"<p class='success' role='status'>Изменения сохранены</p>";
     if(view=="desk" && user!=0) h<<workspace(s,user,f,profile);
     else if(view=="demo" && f["_demo"]=="1") h<<demoProfiles(s);
     else if(view=="login" || view=="register" || view=="desk") h<<authPage(user,f);
+    else if(view=="tutor-register") h<<tutorRegistrationPage(s,user,f);
     else if(view=="tutors") h<<publicCatalog(s,user,f);
     else if(view=="tutor") h<<tutorDetails(s,user,f);
     else if(view=="exams") h<<examsPage(user);

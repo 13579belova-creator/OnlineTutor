@@ -70,6 +70,47 @@ Rows School::publicTutors(const string& subject) {
 }
 bool School::processCatalog(int user,Form& f,const string& role) {
     string action=f["action"];
+    if(action=="deletesubject") {
+        if(role!="admin")throw Problem{403,"Доступно только администратору."};
+        string id=to_string(integer(f["subject_id"]));
+        one("SELECT id FROM subjects WHERE id=?",{id});
+        query("INSERT OR IGNORE INTO retired_subjects(subject) VALUES(?)",{id});
+        query("INSERT INTO subject_visibility(subject,hidden) VALUES(?,1) ON CONFLICT(subject) DO UPDATE SET hidden=1",{id});
+        query("DELETE FROM tutor_subject_links WHERE subject=?",{id});
+        return true;
+    }
+    if(action=="deletetutor") {
+        if(role!="admin")throw Problem{403,"Доступно только администратору."};
+        string tutor=to_string(integer(f["tutor"]));
+        one("SELECT tutor FROM tutor_subjects WHERE tutor=?",{tutor});
+        query("INSERT OR IGNORE INTO retired_tutors(tutor) VALUES(?)",{tutor});
+        query("INSERT INTO tutor_visibility(tutor,hidden) VALUES(?,1) ON CONFLICT(tutor) DO UPDATE SET hidden=1",{tutor});
+        query("DELETE FROM sessions WHERE user=?",{tutor});
+        query("DELETE FROM credentials WHERE user=?",{tutor});
+        query("DELETE FROM student_tutor_links WHERE tutor=?",{tutor});
+        return true;
+    }
+    if(action=="attachstudent" || action=="detachstudent") {
+        if(role!="admin")throw Problem{403,"Доступно только администратору."};
+        string student=to_string(integer(f["student"])),tutor=to_string(integer(f["tutor"]));
+        one("SELECT id FROM users WHERE id=? AND role='student'",{student});
+        one("SELECT tutor FROM tutor_subjects WHERE tutor=?",{tutor});
+        if(action=="attachstudent") {
+            publicTutor(tutor);
+            query("INSERT OR IGNORE INTO student_tutor_links(student,tutor) VALUES(?,?)",{student,tutor});
+        } else query("DELETE FROM student_tutor_links WHERE student=? AND tutor=?",{student,tutor});
+        return true;
+    }
+    if(action=="editownprofile") {
+        if(role!="tutor")throw Problem{403,"Доступно только преподавателю."};
+        string tutor=to_string(user),name=cleanTitle(f["name"]);
+        int years=integer(f["years"]);
+        if(years<0 || years>80 || f["about"].size()>4000)throw Problem{400,"Проверьте стаж и описание."};
+        query("UPDATE users SET name=? WHERE id=?",{name,tutor});
+        query("UPDATE tutor_subjects SET years=?,about=? WHERE tutor=?",{to_string(years),f["about"],tutor});
+        saveTutorPhoto(tutor,f);
+        return true;
+    }
     if(action!="newsubject" && action!="renamesubject" && action!="hidesubject" && action!="restoresubject" && action!="assignsubject" && action!="unassignsubject" && action!="edittutor")return false;
     if(role!="admin")throw Problem{403,"Управлять предметами и репетиторами может только администратор."};
     if(action=="newsubject" || action=="renamesubject") {
@@ -77,6 +118,7 @@ bool School::processCatalog(int user,Form& f,const string& role) {
         if(action=="renamesubject") {id=to_string(integer(f["subject_id"]));one("SELECT id FROM subjects WHERE id=?",{id});}
         for(const Row& s:query("SELECT id,title FROM subjects"))if(titleKey(s[1])==titleKey(title) && s[0]!=id) {
             if(action=="newsubject") {
+                if(!query("SELECT subject FROM retired_subjects WHERE subject=?",{s[0]}).empty())throw Problem{409,"Предмет окончательно удалён. Используйте другое название."};
                 query("INSERT INTO subject_visibility(subject,hidden) VALUES(?,0) ON CONFLICT(subject) DO UPDATE SET hidden=0",{s[0]});
                 return true;
             }
@@ -87,7 +129,7 @@ bool School::processCatalog(int user,Form& f,const string& role) {
         return true;
     }
     if(action=="hidesubject" || action=="restoresubject") {
-        string id=to_string(integer(f["subject_id"]));one("SELECT id FROM subjects WHERE id=?",{id});
+        string id=to_string(integer(f["subject_id"]));one("SELECT id FROM subjects WHERE id=? AND NOT EXISTS(SELECT 1 FROM retired_subjects WHERE subject=?)",{id,id});
         query("INSERT INTO subject_visibility(subject,hidden) VALUES(?,?) ON CONFLICT(subject) DO UPDATE SET hidden=excluded.hidden",{id,action=="hidesubject"?"1":"0"});
         return true;
     }

@@ -110,8 +110,24 @@ string Auth::registerAccount(const Form& form) {
     school.query("BEGIN IMMEDIATE");
     try {
         if(!school.query("SELECT user FROM credentials WHERE phone=?",{phone}).empty()) throw Problem{409,"Не удалось создать аккаунт. Проверьте данные или войдите в существующий кабинет."};
-        school.query("INSERT INTO users(role,name) VALUES('student',?)",{name});
+        bool tutor=field(form,"action")=="registertutor";
+        string subject,about,years;
+        if(tutor) {
+            subject=to_string(integer(field(form,"subject_id")));
+            int experience=integer(field(form,"years"));
+            about=field(form,"about");
+            if(experience<0 || experience>80 || about.size()>4000) throw Problem{400,"Проверьте стаж и описание."};
+            years=to_string(experience);
+            school.one("SELECT id FROM subjects WHERE id=? AND NOT EXISTS(SELECT 1 FROM subject_visibility WHERE subject=? AND hidden=1)",{subject,subject});
+        }
+        school.query("INSERT INTO users(role,name) VALUES(?,?)",{tutor?"tutor":"student",name});
         int user=integer(school.one("SELECT last_insert_rowid()")[0]);
+        if(tutor) {
+            string uid=to_string(user);
+            school.query("INSERT INTO tutor_subjects(tutor,subject,years,about) VALUES(?,?,?,?)",{uid,subject,years,about});
+            school.query("INSERT INTO tutor_subject_links(tutor,subject) VALUES(?,?)",{uid,subject});
+            school.query("INSERT INTO tutor_visibility(tutor,hidden) VALUES(?,1)",{uid});
+        }
         school.query("INSERT INTO credentials(user,phone,salt,password_hash,iterations) VALUES(?,?,?,?,?)",{to_string(user),phone,salt,hash,to_string(iterations)});
         string token=newSession(user);school.query("COMMIT");return token;
     } catch(...) {school.query("ROLLBACK");throw;}
