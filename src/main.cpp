@@ -139,7 +139,7 @@ int main(int argc,char* argv[]) {
                     school.act(user,form);
                     string view=action=="inquire"?"thanks":"desk",tab;
                     if(action=="deletetutor" || action=="hidetutor" || action=="restoretutor" || action=="newtutor" || action=="edittutor" || action=="assignsubject" || action=="unassignsubject")tab="people";
-                    if(action=="newsubject" || action=="renamesubject" || action=="hidesubject" || action=="restoresubject" || ((action=="assignsubject" || action=="unassignsubject") && form["catalog_from"]=="subjects"))tab="subjects";
+                    if(action=="deletesubject" || action=="newsubject" || action=="renamesubject" || action=="hidesubject" || action=="restoresubject" || ((action=="assignsubject" || action=="unassignsubject") && form["catalog_from"]=="subjects"))tab="subjects";
                     if(action=="addslot" || action=="monthslots" || action=="removeslot")tab="availability";
                     if(action=="attachstudent" || action=="detachstudent")tab="people";
                     if(action=="editownprofile")tab="profile";
