@@ -518,7 +518,7 @@ static string workspace(School& s,int user,Form& f,const Row& profile) {
     nav("",role=="admin"?"Входящие заявки":"Моё расписание");
     if(role=="admin") {nav("subjects","Предметы");nav("people","Преподаватели и ученики");nav("regular","Расписание");nav("trials","Пробные занятия");nav("weekly","Итоги недели");}
     nav("packages","Абонементы");
-    if(role=="tutor") nav("availability","Свободные часы");
+    if(role=="tutor") {nav("availability","Свободные часы");nav("profile","Моя анкета");}
     if(f["_demo"]=="1") nav("legacy","Прежний учебный журнал");
     if(f["_demo"]=="1") h<<"<a href='"<<url("demo")<<"'>Сменить учебный профиль ↗</a>";
     h<<beginForm(to_string(user))<<"<button class='light' name='action' value='logout'>Выйти</button></form></aside><section class='workspace-content'>";
@@ -530,6 +530,12 @@ static string workspace(School& s,int user,Form& f,const Row& profile) {
     else if(role=="admin" && tab=="people") h<<adminPeople(s,user);
     else if(role=="admin" && tab=="trials") h<<"<h2 class='history'>Пробные занятия</h2>"<<trialCards(s,user,role);
     else if(role=="admin") h<<"<h2 class='history'>Входящие заявки</h2>"<<adminLeads(s,user);
+    else if(role=="tutor" && tab=="profile") {
+        Row info=s.one("SELECT u.name,t.years,t.about FROM users u JOIN tutor_subjects t ON t.tutor=u.id WHERE u.id=?",{to_string(user)});
+        h<<"<section class='panel'><h2>Моя анкета</h2>";
+        if(!s.query("SELECT tutor FROM tutor_visibility WHERE tutor=? AND hidden=1",{to_string(user)}).empty())h<<"<p>Анкета пока не опубликована. Обратитесь к администратору для публикации.</p>";
+        h<<beginForm(to_string(user),"",true)<<"<label>Имя<input name='name' required maxlength='60' value='"<<safe(info[0])<<"'></label><label>Стаж<input type='number' name='years' min='0' max='80' required value='"<<safe(info[1])<<"'></label><label>О себе<textarea name='about' maxlength='1000'>"<<safe(info[2])<<"</textarea></label><label>Фотография<input type='file' name='photo' accept='image/png,image/jpeg'></label><button name='action' value='editownprofile'>Сохранить анкету</button></form></section>";
+    }
     else if(role=="tutor" && tab=="availability") h<<tutorAvailability(s,user,f);
     else h<<"<h2 class='history'>Мои занятия</h2>"<<regularLessons(s,user,role)<<"<h2 class='history'>Пробные занятия</h2>"<<trialCards(s,user,role);
     return h.str()+"</section></div>";
