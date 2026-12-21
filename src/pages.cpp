@@ -380,15 +380,16 @@ static string adminSubjects(School& s,int user) {
     ostringstream h;string uid=to_string(user);
     h<<"<h2>Предметы</h2><p>Предмет можно показать без репетитора: посетитель оставит заявку на подбор. Удаление скрывает предмет из публичного каталога. История сохраняется.</p>"
       <<beginForm(uid)<<"<label>Название нового предмета<input name='title' required maxlength='60' placeholder='Например, биология'></label><button name='action' value='newsubject'>Добавить предмет</button></form><div class='catalog-management'>";
-    for(const Row& subject:s.query("SELECT s.id,s.title,ifnull(v.hidden,0) FROM subjects s LEFT JOIN subject_visibility v ON v.subject=s.id ORDER BY ifnull(v.hidden,0),s.title")) {
+    for(const Row& subject:s.query("SELECT s.id,s.title,ifnull(v.hidden,0) FROM subjects s LEFT JOIN subject_visibility v ON v.subject=s.id WHERE NOT EXISTS(SELECT 1 FROM retired_subjects r WHERE r.subject=s.id) ORDER BY ifnull(v.hidden,0),s.title")) {
         h<<"<article class='panel'><h3>"<<safe(subject[1])<<"</h3><p>"<<(subject[2]=="1"?"Удалён из каталога":"На сайте")<<"</p>";
         auto tutors=s.query("SELECT u.name,ifnull(v.hidden,0) FROM tutor_subject_links l JOIN users u ON u.id=l.tutor LEFT JOIN tutor_visibility v ON v.tutor=l.tutor WHERE l.subject=? ORDER BY u.name",{subject[0]});
         if(tutors.empty())h<<"<p>Репетиторов пока нет — можно принимать заявки на подбор.</p>";
         for(const Row& tutor:tutors)h<<"<p>"<<safe(tutor[0])<<(tutor[1]=="1"?" · скрыт":"")<<"</p>";
         h<<beginForm(uid)<<"<input type='hidden' name='subject_id' value='"<<subject[0]<<"'><label>Название<input name='title' required maxlength='60' value='"<<safe(subject[1])<<"'></label><button class='light' name='action' value='renamesubject'>Сохранить название</button></form>"
           <<beginForm(uid)<<"<input type='hidden' name='subject_id' value='"<<subject[0]<<"'><button class='light' name='action' value='"<<(subject[2]=="1"?"restoresubject":"hidesubject")<<"' data-confirm='"<<(subject[2]=="1"?"Вернуть предмет на сайт?":"Убрать предмет с сайта? История занятий сохранится.")<<"'>"<<(subject[2]=="1"?"Вернуть на сайт":"Удалить с сайта")<<"</button></form>";
+        h<<beginForm(uid)<<"<input type='hidden' name='subject_id' value='"<<subject[0]<<"'><button class='light' name='action' value='deletesubject' data-confirm='Удалить предмет окончательно? История занятий сохранится.'>Удалить окончательно</button></form>";
         if(subject[2]!="1") {
-            auto candidates=s.query("SELECT c.tutor,c.name,ifnull(v.hidden,0) FROM catalog c LEFT JOIN tutor_visibility v ON v.tutor=c.tutor WHERE NOT EXISTS(SELECT 1 FROM tutor_subject_links l WHERE l.tutor=c.tutor AND l.subject=?) ORDER BY c.name",{subject[0]});
+            auto candidates=s.query("SELECT c.tutor,c.name,ifnull(v.hidden,0) FROM catalog c LEFT JOIN tutor_visibility v ON v.tutor=c.tutor WHERE NOT EXISTS(SELECT 1 FROM retired_tutors r WHERE r.tutor=c.tutor) AND NOT EXISTS(SELECT 1 FROM tutor_subject_links l WHERE l.tutor=c.tutor AND l.subject=?) ORDER BY c.name",{subject[0]});
             if(!candidates.empty()) {
                 h<<beginForm(uid)<<"<input type='hidden' name='catalog_from' value='subjects'><input type='hidden' name='subject_id' value='"<<subject[0]<<"'><label>Закрепить репетитора<select name='tutor' required>";
                 for(const Row& tutor:candidates)h<<"<option value='"<<tutor[0]<<"'>"<<safe(tutor[1])<<(tutor[2]=="1"?" · скрыт":"")<<"</option>";
