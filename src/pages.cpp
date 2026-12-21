@@ -325,6 +325,15 @@ static string authPage(int user,Form& f) {
     if(f["_demo"]=="1") h<<"<p class='auth-switch'><a class='text-link' href='"<<url("demo")<<"'>Учебные профили для защиты</a></p>";
     return h.str()+"</section></section>";
 }
+static string tutorRegistrationPage(School& s,int user,Form& f) {
+    ostringstream h;
+    h<<"<section class='auth-layout'><div class='page-intro'><span class='eyebrow'>ПРИСОЕДИНЯЙТЕСЬ К КОМАНДЕ</span><h1>Учите тому,<br><em>что любите.</em></h1><p>Станьте репетитором onlineTutor. Можно начать без опыта преподавания — поможем освоиться и подготовиться к первым занятиям.</p><p>Работайте онлайн, выбирайте удобное расписание и развивайтесь вместе с командой.</p></div><section class='panel'><h2>Анкета преподавателя</h2>";
+    if(!f["_error"].empty()) h<<"<p class='auth-error' role='alert'>"<<safe(f["_error"])<<"</p>";
+    h<<beginForm(to_string(user))<<"<label>Имя и фамилия<input name='name' required maxlength='60' autocomplete='name'></label><label>Предмет<select name='subject_id' required><option value=''>Выберите предмет</option>";
+    for(const Row& subject:s.publicSubjects()) h<<"<option value='"<<subject[0]<<"'>"<<safe(subject[1])<<"</option>";
+    h<<"</select></label><label>Стаж, лет<input type='number' name='years' min='0' max='80' value='0' required></label><label>О себе<textarea name='about' maxlength='1000'></textarea></label><label>Телефон<input type='tel' name='phone' required maxlength='40' autocomplete='tel'></label><label>Пароль<input type='password' name='password' required minlength='4' maxlength='128' autocomplete='new-password'></label><label>Повторите пароль<input type='password' name='password_again' required minlength='4' maxlength='128' autocomplete='new-password'></label><button name='action' value='registertutor'>Создать кабинет преподавателя</button></form><p>Анкета появится в каталоге после проверки администратором.</p><p><a class='text-link' href='"<<url("login",user)<<"'>Уже есть аккаунт? Войти</a></p></section></section>";
+    return h.str();
+}
 static string demoProfiles(School& s) {
     ostringstream h;
     h<<"<section class='page-intro'><span class='eyebrow'>УЧЕБНЫЕ КАБИНЕТЫ</span><h1>Выберите профиль</h1><p>Локальная демонстрация без паролей. Используйте вымышленные контакты.</p></section><div class='profile-grid'>";
