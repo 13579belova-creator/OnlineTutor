@@ -77,6 +77,7 @@ void School::migrateBooking() {
             if(!migration)throw runtime_error("Missing data/006-tutor-photos.sql");
             ostringstream change;change<<migration.rdbuf();script(change.str());
         }
+        script("CREATE TABLE IF NOT EXISTS student_tutor_links(student INTEGER NOT NULL REFERENCES users(id), tutor INTEGER NOT NULL REFERENCES tutor_subjects(tutor), PRIMARY KEY(student,tutor))");
         script("COMMIT");
     } catch(...) {script("ROLLBACK");throw;}
 }
