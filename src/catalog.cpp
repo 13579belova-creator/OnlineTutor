@@ -70,6 +70,16 @@ Rows School::publicTutors(const string& subject) {
 }
 bool School::processCatalog(int user,Form& f,const string& role) {
     string action=f["action"];
+    if(action=="editownprofile") {
+        if(role!="tutor")throw Problem{403,"Доступно только преподавателю."};
+        string tutor=to_string(user),name=cleanTitle(f["name"]);
+        int years=integer(f["years"]);
+        if(years<0 || years>80 || f["about"].size()>4000)throw Problem{400,"Проверьте стаж и описание."};
+        query("UPDATE users SET name=? WHERE id=?",{name,tutor});
+        query("UPDATE tutor_subjects SET years=?,about=? WHERE tutor=?",{to_string(years),f["about"],tutor});
+        saveTutorPhoto(tutor,f);
+        return true;
+    }
     if(action!="newsubject" && action!="renamesubject" && action!="hidesubject" && action!="restoresubject" && action!="assignsubject" && action!="unassignsubject" && action!="edittutor")return false;
     if(role!="admin")throw Problem{403,"Управлять предметами и репетиторами может только администратор."};
     if(action=="newsubject" || action=="renamesubject") {
