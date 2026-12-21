@@ -160,7 +160,7 @@ bool School::processBooking(int user, Form& f, const string& role) {
         return true;
     }
     if (action=="addslot" || action=="monthslots") {
-        requireRole("tutor"); active(uid);
+        requireRole("tutor"); one("SELECT tutor FROM tutor_subjects WHERE tutor=?",{uid});
         if (action=="addslot") {
             checkedDay(f["day"]);checkedHour(f["hour"]);
             if (f["day"]+" "+f["hour"]<=localNow()) throw Problem{400,"Укажите будущее время."};
