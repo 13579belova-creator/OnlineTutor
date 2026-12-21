@@ -127,8 +127,8 @@ int main(int argc,char* argv[]) {
                     auto& count=requestCounts[req.remote_addr];if(count.second==0)count.second=now;
                     if(++count.first>60) throw Problem{429,"Слишком много запросов. Попробуйте через минуту."};
                     string action=form["action"];
-                    if(action=="register" || action=="login") {
-                        string token=action=="register"?auth.registerAccount(form):auth.login(form["phone"],form["password"]);
+                    if(action=="register" || action=="registertutor" || action=="login") {
+                        string token=action!="login"?auth.registerAccount(form):auth.login(form["phone"],form["password"]);
                         auth.logout(session);setCookie(res,"ot_session",token,28800);setCookie(res,"ot_csrf",randomToken(),3600);
                         res.set_redirect("/?view=desk",303);return;
                     }
@@ -150,8 +150,8 @@ int main(int argc,char* argv[]) {
                 }
             } catch(const Problem& problem) {
                 res.status=problem.code;
-                if(form["action"]=="register" || form["action"]=="login") {
-                    Form error={{"view",form["action"]=="register"?"register":"login"},{"_error",problem.message},{"_csrf",csrf},{"_demo",demo?"1":"0"}};
+                if(form["action"]=="register" || form["action"]=="registertutor" || form["action"]=="login") {
+                    Form error={{"view",form["action"]=="registertutor"?"tutor-register":form["action"]=="register"?"register":"login"},{"_error",problem.message},{"_csrf",csrf},{"_demo",demo?"1":"0"}};
                     res.set_content(page(school,0,error),"text/html; charset=utf-8");
                 } else res.set_content(errorPage(user,problem.message),"text/html; charset=utf-8");
             } catch(const exception&) {
