@@ -79,6 +79,7 @@ void School::migrateBooking() {
         }
         script("CREATE TABLE IF NOT EXISTS student_tutor_links(student INTEGER NOT NULL REFERENCES users(id), tutor INTEGER NOT NULL REFERENCES tutor_subjects(tutor), PRIMARY KEY(student,tutor))");
         script("CREATE TABLE IF NOT EXISTS retired_tutors(tutor INTEGER PRIMARY KEY REFERENCES tutor_subjects(tutor))");
+        script("CREATE TABLE IF NOT EXISTS retired_subjects(subject INTEGER PRIMARY KEY REFERENCES subjects(id))");
         script("COMMIT");
     } catch(...) {script("ROLLBACK");throw;}
 }
