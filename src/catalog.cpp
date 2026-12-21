@@ -70,6 +70,17 @@ Rows School::publicTutors(const string& subject) {
 }
 bool School::processCatalog(int user,Form& f,const string& role) {
     string action=f["action"];
+    if(action=="attachstudent" || action=="detachstudent") {
+        if(role!="admin")throw Problem{403,"Доступно только администратору."};
+        string student=to_string(integer(f["student"])),tutor=to_string(integer(f["tutor"]));
+        one("SELECT id FROM users WHERE id=? AND role='student'",{student});
+        one("SELECT tutor FROM tutor_subjects WHERE tutor=?",{tutor});
+        if(action=="attachstudent") {
+            publicTutor(tutor);
+            query("INSERT OR IGNORE INTO student_tutor_links(student,tutor) VALUES(?,?)",{student,tutor});
+        } else query("DELETE FROM student_tutor_links WHERE student=? AND tutor=?",{student,tutor});
+        return true;
+    }
     if(action=="editownprofile") {
         if(role!="tutor")throw Problem{403,"Доступно только преподавателю."};
         string tutor=to_string(user),name=cleanTitle(f["name"]);
