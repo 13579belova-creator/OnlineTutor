@@ -418,8 +418,14 @@ static string adminPeople(School& s,int user) {
           <<beginForm(uid)<<"<input type='hidden' name='tutor' value='"<<t[0]<<"'><button class='light' name='action' value='"<<(t[4]=="1"?"restoretutor":"hidetutor")<<"' data-confirm='"<<(t[4]=="1"?"Вернуть преподавателя в каталог?":"Убрать преподавателя из каталога? Назначенные занятия сохранятся.")<<"'>"<<(t[4]=="1"?"Вернуть преподавателя":"Удалить из каталога")<<"</button></form></article>";
     }
     h<<"</div><h2 class='history'>Кабинеты учеников</h2>";
-    for(const Row& pupil:s.query("SELECT u.id,u.name,ifnull(c.phone,'') FROM users u LEFT JOIN credentials c ON c.user=u.id WHERE u.role='student' ORDER BY u.id"))
-        h<<"<article class='panel person-row'><div><h3>"<<safe(pupil[1])<<"</h3><p>Кабинет № "<<pupil[0]<<" · "<<(pupil[2].empty()?"Телефон для входа не настроен":"+"+safe(pupil[2]))<<"</p></div></article>";
+    for(const Row& pupil:s.query("SELECT u.id,u.name,ifnull(c.phone,'') FROM users u LEFT JOIN credentials c ON c.user=u.id WHERE u.role='student' ORDER BY u.id")) {
+        h<<"<article class='panel'><h3>"<<safe(pupil[1])<<"</h3><p>Кабинет № "<<pupil[0]<<" · "<<(pupil[2].empty()?"Телефон для входа не настроен":"+"+safe(pupil[2]))<<"</p>";
+        for(const Row& tutor:s.query("SELECT u.id,u.name FROM student_tutor_links l JOIN users u ON u.id=l.tutor WHERE l.student=? ORDER BY u.name",{pupil[0]}))
+            h<<beginForm(uid)<<"<input type='hidden' name='student' value='"<<pupil[0]<<"'><input type='hidden' name='tutor' value='"<<tutor[0]<<"'><span>"<<safe(tutor[1])<<"</span><button class='light' name='action' value='detachstudent'>Открепить</button></form>";
+        h<<beginForm(uid)<<"<input type='hidden' name='student' value='"<<pupil[0]<<"'><label>Преподаватель<select name='tutor' required><option value=''>Выберите преподавателя</option>";
+        for(const Row& tutor:s.publicTutors())h<<"<option value='"<<tutor[0]<<"'>"<<safe(tutor[1])<<" · "<<safe(tutor[2])<<"</option>";
+        h<<"</select></label><button name='action' value='attachstudent'>Прикрепить ученика</button></form></article>";
+    }
     return h.str();
 }
 
@@ -518,7 +524,7 @@ static string workspace(School& s,int user,Form& f,const Row& profile) {
     nav("",role=="admin"?"Входящие заявки":"Моё расписание");
     if(role=="admin") {nav("subjects","Предметы");nav("people","Преподаватели и ученики");nav("regular","Расписание");nav("trials","Пробные занятия");nav("weekly","Итоги недели");}
     nav("packages","Абонементы");
-    if(role=="tutor") {nav("availability","Свободные часы");nav("profile","Моя анкета");}
+    if(role=="tutor") {nav("availability","Свободные часы");nav("profile","Моя анкета");nav("pupils","Мои ученики");}
     if(f["_demo"]=="1") nav("legacy","Прежний учебный журнал");
     if(f["_demo"]=="1") h<<"<a href='"<<url("demo")<<"'>Сменить учебный профиль ↗</a>";
     h<<beginForm(to_string(user))<<"<button class='light' name='action' value='logout'>Выйти</button></form></aside><section class='workspace-content'>";
@@ -530,6 +536,13 @@ static string workspace(School& s,int user,Form& f,const Row& profile) {
     else if(role=="admin" && tab=="people") h<<adminPeople(s,user);
     else if(role=="admin" && tab=="trials") h<<"<h2 class='history'>Пробные занятия</h2>"<<trialCards(s,user,role);
     else if(role=="admin") h<<"<h2 class='history'>Входящие заявки</h2>"<<adminLeads(s,user);
+    else if(role=="tutor" && tab=="pupils") {
+        h<<"<section class='panel'><h2>Мои ученики</h2>";
+        auto pupils=s.query("SELECT u.name FROM student_tutor_links l JOIN users u ON u.id=l.student WHERE l.tutor=? ORDER BY u.name",{to_string(user)});
+        if(pupils.empty())h<<"<p>Ученики пока не прикреплены.</p>";
+        for(const Row& pupil:pupils)h<<"<p>"<<safe(pupil[0])<<"</p>";
+        h<<"</section>";
+    }
     else if(role=="tutor" && tab=="profile") {
         Row info=s.one("SELECT u.name,t.years,t.about FROM users u JOIN tutor_subjects t ON t.tutor=u.id WHERE u.id=?",{to_string(user)});
         h<<"<section class='panel'><h2>Моя анкета</h2>";
