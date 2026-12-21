@@ -189,7 +189,7 @@ static string contactLinks() {
     return "<div class='contact-options'>"+telephone+"<div class='social-links'>"+link(telegram,"https://t.me/","Telegram")+link(vk,vk.rfind("https://vk.ru/",0)==0?"https://vk.ru/":"https://vk.com/","ВКонтакте")+"</div></div>";
 }
 static string directContacts() {
-    return "<aside class='direct-contacts'><span class='eyebrow'>ИЛИ</span><h3>Удобнее написать?</h3><p>Обсудим вашу задачу в переписке.</p>"+contactLinks()+"</aside>";
+    return "<aside class='direct-contacts'><h3>Обсудим лично</h3><p>Позвоните или напишите — поможем выбрать занятия и ответим на вопросы.</p>"+contactLinks()+"</aside>";
 }
 static string contactsDialog() {
     return "<dialog id='contacts-dialog' class='contacts-dialog' aria-labelledby='contacts-title'><button type='button' class='contacts-close light' data-close-contacts aria-label='Закрыть контакты'>×</button><h2 id='contacts-title'>Контакты школы</h2><p>Позвоните или напишите — обсудим занятия и подберём преподавателя.</p>"+contactLinks()+"</dialog>";
@@ -530,12 +530,13 @@ string page(School& s,int user,Form f) {
     Row profile=user==0?Row{"guest","Посетитель",""}:s.one("SELECT role,name,ifnull(grade,'') FROM users WHERE id=?",{to_string(user)});
     string view=f["view"];
     ostringstream h;
-    h<<top()<<"<header class='site-header'><div class='wrap bar'><a class='brand' href='"<<url("home",user)<<"'><img class='brand-symbol' src='/web/logo.svg' width='38' height='38' alt=''><span class='brand-word'>online<span>Tutor</span></span></a><nav aria-label='Основное меню'><a href='"<<url("home",user)<<"'>О нас</a>"<<headerTutorsMenu(s,user)<<"<a href='"<<url("exams",user)<<"'>ЕГЭ и ОГЭ</a></nav><div class='header-actions'><details class='header-contacts'><summary aria-label='Контакты школы'><svg width='23' height='23' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' aria-hidden='true'><path d='M5 3h4l2 5-3 2c1 3 3 5 6 6l2-3 5 2v4c0 2-2 3-4 2C9 19 5 15 3 7c-1-2 0-4 2-4Z'/></svg></summary>"<<directContacts()<<"</details><a class='login-link' href='"<<url(user==0?"login":"desk",user)<<"'>"<<(user==0?"Войти ↗":safe(profile[1]))<<"</a></div></div></header><main class='wrap'>";
+    h<<top()<<"<header class='site-header'><div class='wrap bar'><a class='brand' href='"<<url("home",user)<<"'><img class='brand-symbol' src='/web/logo.svg' width='38' height='38' alt=''><span class='brand-word'>online<span>Tutor</span></span></a><nav aria-label='Основное меню'><a href='"<<url("home",user)<<"'>О нас</a>"<<headerTutorsMenu(s,user)<<"<a href='"<<url("exams",user)<<"'>ЕГЭ и ОГЭ</a></nav><div class='header-actions'><details class='header-contacts'><summary aria-label='Контакты школы'><svg width='23' height='23' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' aria-hidden='true'><path d='M5 3h4l2 5-3 2c1 3 3 5 6 6l2-3 5 2v4c0 2-2 3-4 2C9 19 5 15 3 7c-1-2 0-4 2-4Z'/></svg></summary>"<<directContacts()<<"</details><a class='tutor-join-link' href='"<<url("tutor-register",user)<<"'>Стать репетитором</a><a class='login-link' href='"<<url(user==0?"login":"desk",user)<<"'>"<<(user==0?"Войти ↗":safe(profile[1]))<<"</a></div></div></header><main class='wrap'>";
     if(f["_demo"]=="1") h<<"<p class='demo-banner'>Включён режим защиты: доступно учебное переключение профилей без пароля.</p>";
     if(f["ok"]=="1" && view!="thanks") h<<"<p class='success' role='status'>Изменения сохранены</p>";
     if(view=="desk" && user!=0) h<<workspace(s,user,f,profile);
     else if(view=="demo" && f["_demo"]=="1") h<<demoProfiles(s);
     else if(view=="login" || view=="register" || view=="desk") h<<authPage(user,f);
+    else if(view=="tutor-register") h<<tutorRegistrationPage(s,user,f);
     else if(view=="tutors") h<<publicCatalog(s,user,f);
     else if(view=="tutor") h<<tutorDetails(s,user,f);
     else if(view=="exams") h<<examsPage(user);
