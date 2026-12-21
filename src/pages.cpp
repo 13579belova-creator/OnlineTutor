@@ -402,7 +402,7 @@ static string adminSubjects(School& s,int user) {
 static string adminPeople(School& s,int user) {
     ostringstream h;string uid=to_string(user);
     h<<addPeople(s,uid)<<"<h2 class='history'>Преподаватели</h2><p class='section-note'>Можно закрепить несколько предметов. Удаление скрывает карточку и новые заявки; история и назначенные занятия сохраняются.</p><div class='people-list'>";
-    for(const Row& t:s.query("SELECT c.tutor,c.name,c.years,c.about,ifnull(v.hidden,0) FROM catalog c LEFT JOIN tutor_visibility v ON v.tutor=c.tutor ORDER BY ifnull(v.hidden,0),c.tutor")) {
+    for(const Row& t:s.query("SELECT c.tutor,c.name,c.years,c.about,ifnull(v.hidden,0) FROM catalog c LEFT JOIN tutor_visibility v ON v.tutor=c.tutor WHERE NOT EXISTS(SELECT 1 FROM retired_tutors r WHERE r.tutor=c.tutor) ORDER BY ifnull(v.hidden,0),c.tutor")) {
         auto subjects=s.query("SELECT s.id,s.title,ifnull(v.hidden,0) FROM tutor_subject_links l JOIN subjects s ON s.id=l.subject LEFT JOIN subject_visibility v ON v.subject=s.id WHERE l.tutor=? ORDER BY s.title",{t[0]});
         h<<"<article class='panel tutor-management'><div class='tutor-admin-portrait'>"<<photo(s,integer(t[0]))<<"</div><h3>"<<safe(t[1])<<"</h3><p>Кабинет № "<<t[0]<<" · "<<(t[4]=="1"?"Удалён из каталога":"Активен")<<"</p><div class='subject-bindings'>";
         if(subjects.empty())h<<"<p>Нет предметов. Карточка появится на сайте после назначения предмета.</p>";
@@ -415,7 +415,7 @@ static string adminPeople(School& s,int user) {
             h<<"</select></label><button name='action' value='assignsubject'>Закрепить предмет</button></form>";
         }
         h<<"<details><summary>Изменить карточку</summary>"<<beginForm(uid,"",true)<<"<input type='hidden' name='tutor' value='"<<t[0]<<"'><label>Имя<input name='name' required maxlength='45' value='"<<safe(t[1])<<"'></label><label>Стаж, лет<input name='years' required type='number' min='0' max='80' value='"<<t[2]<<"'></label><label>О преподавателе<textarea name='about' maxlength='1000'>"<<safe(t[3])<<"</textarea></label>"<<photoField(true)<<"<button name='action' value='edittutor'>Сохранить карточку</button></form></details>"
-          <<beginForm(uid)<<"<input type='hidden' name='tutor' value='"<<t[0]<<"'><button class='light' name='action' value='"<<(t[4]=="1"?"restoretutor":"hidetutor")<<"' data-confirm='"<<(t[4]=="1"?"Вернуть преподавателя в каталог?":"Убрать преподавателя из каталога? Назначенные занятия сохранятся.")<<"'>"<<(t[4]=="1"?"Вернуть преподавателя":"Удалить из каталога")<<"</button></form></article>";
+          <<beginForm(uid)<<"<input type='hidden' name='tutor' value='"<<t[0]<<"'><button class='light' name='action' value='"<<(t[4]=="1"?"restoretutor":"hidetutor")<<"' data-confirm='"<<(t[4]=="1"?"Вернуть преподавателя в каталог?":"Убрать преподавателя из каталога? Назначенные занятия сохранятся.")<<"'>"<<(t[4]=="1"?"Вернуть преподавателя":"Удалить из каталога")<<"</button></form>"<<beginForm(uid)<<"<input type='hidden' name='tutor' value='"<<t[0]<<"'><button class='light' name='action' value='deletetutor' data-confirm='Удалить преподавателя окончательно? Доступ будет закрыт, история сохранится.'>Удалить окончательно</button></form></article>";
     }
     h<<"</div><h2 class='history'>Кабинеты учеников</h2>";
     for(const Row& pupil:s.query("SELECT u.id,u.name,ifnull(c.phone,'') FROM users u LEFT JOIN credentials c ON c.user=u.id WHERE u.role='student' ORDER BY u.id")) {
