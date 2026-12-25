@@ -53,6 +53,7 @@
   <ItemGroup>
     <ClCompile Include="src\main.cpp" />
     <ClCompile Include="src\school.cpp" />
+    <ClCompile Include="src\orm.cpp" />
     <ClCompile Include="src\booking.cpp" />
     <ClCompile Include="src\auth.cpp" />
     <ClCompile Include="src\teaching.cpp" />
@@ -63,11 +64,13 @@
     <ClCompile Include="tests\booking_checks.cpp" />
     <ClCompile Include="src\pages.cpp" />
     <ClCompile Include="tests\checks.cpp" />
+    <ClCompile Include="tests\orm_checks.cpp" />
     <ClCompile Include="third_party\sqlite3.c">
       <CompileAs>CompileAsC</CompileAs>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
     </ClCompile>
     <ClInclude Include="include\database.hpp" />
+    <ClInclude Include="include\orm.hpp" />
     <ClInclude Include="include\states.hpp" />
     <ClInclude Include="include\school.hpp" />
     <ClInclude Include="include\auth.hpp" />

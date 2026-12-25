@@ -1,0 +1,27 @@
+name: CMake build and tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build
+      - name: Build
+        run: cmake --build build --config Release --parallel 2
+      - name: C++ checks
+        run: ctest --test-dir build -C Release --output-on-failure
+      - name: HTTP checks (Windows)
+        if: runner.os == 'Windows'
+        run: python tests/http_scenario.py build/Release/School.exe
+      - name: HTTP checks (Linux)
+        if: runner.os == 'Linux'
+        run: python3 tests/http_scenario.py build/School

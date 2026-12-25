@@ -1,0 +1,24 @@
+#pragma once
+
+#include "states.hpp"
+#include <memory>
+#include <string>
+
+struct sqlite3;
+
+// Owns the ORM storage and its SQLite connection for the entire School lifetime.
+class Orm {
+  public:
+    explicit Orm(const char* filename);
+    ~Orm();
+    Orm(const Orm&) = delete;
+    Orm& operator=(const Orm&) = delete;
+
+    sqlite3* connection() const;
+    std::string userRole(int id);
+    void setLeadStatus(int id, LeadStatus status);
+
+  private:
+    struct Impl;
+    std::unique_ptr<Impl> impl;
+};

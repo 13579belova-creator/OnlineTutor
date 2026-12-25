@@ -10,13 +10,14 @@ std::string normalizedPhone(const std::string& input);
 // This class handles account/session storage; it never trusts an HTTP user id.
 class Auth {
     School& school;
-    std::map<std::string,std::pair<int,std::time_t>> failures;
+    std::map<std::string, std::pair<int, std::time_t>> failures;
     std::string newSession(int user);
-public:
-    explicit Auth(School& value):school(value) {}
+
+  public:
+    explicit Auth(School& value) : school(value) {}
     std::string registerAccount(const Form& form);
-    std::string login(const std::string& phone,const std::string& password);
+    std::string login(const std::string& phone, const std::string& password);
     int userForSession(const std::string& token);
     void logout(const std::string& token);
-    void createLogin(int user,const std::string& phone,const std::string& password);
+    void createLogin(int user, const std::string& phone, const std::string& password);
 };
