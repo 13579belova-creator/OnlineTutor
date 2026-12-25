@@ -95,25 +95,25 @@ with tempfile.TemporaryDirectory(prefix='onlineTutor-http-') as temporary:
   check(code==403,'HTTP: ученик не загружает фотографию преподавателя')
   code,_,_=admin.upload(photo_form,portrait)
   check(code==200,'HTTP: администратор создаёт преподавателя с фотографией через multipart')
-  with sqlite3.connect(fixture/'school.db') as db:
+  with closing(sqlite3.connect(fixture/'school.db')) as db, db:
    pictured=db.execute("select id from users where name='HTTP photo tutor'").fetchone()[0]
    saved=db.execute('select mime,data_base64 from tutor_photos where tutor=?',(pictured,)).fetchone()
   code,body,_=visitor.get('/?view=tutor&t='+str(pictured))
   check(code==200 and 'data:image/png;base64,'+base64.b64encode(portrait).decode() in body,'HTTP: загруженный портрет виден в публичной карточке')
   edit_photo={'action':'edittutor','tutor':str(pictured),'name':'HTTP photo tutor','years':'3','about':'Edited'}
   admin.post(edit_photo)
-  with sqlite3.connect(fixture/'school.db') as db:
+  with closing(sqlite3.connect(fixture/'school.db')) as db, db:
    check(db.execute('select mime,data_base64 from tutor_photos where tutor=?',(pictured,)).fetchone()==saved,'HTTP: редактирование без файла не удаляет портрет')
   invalid=dict(photo_form,name='HTTP invalid photo')
   code,_,_=admin.upload(invalid,b'<svg onload="alert(1)"/>',filename='fake.jpg',mime='image/jpeg')
-  with sqlite3.connect(fixture/'school.db') as db:
+  with closing(sqlite3.connect(fixture/'school.db')) as db, db:
    check(code==400 and db.execute("select count(*) from users where name='HTTP invalid photo'").fetchone()[0]==0,'HTTP: поддельное изображение отклонено без частичной карточки')
   code,_,_=admin.upload(invalid,b'x'*(2*1024*1024+1))
   check(code==413,'HTTP: слишком большой файл отклонён')
   edit_photo['remove_photo']='1';admin.post(edit_photo)
-  with sqlite3.connect(fixture/'school.db') as db:
+  with closing(sqlite3.connect(fixture/'school.db')) as db, db:
    check(db.execute('select count(*) from tutor_photos where tutor=?',(pictured,)).fetchone()[0]==0,'HTTP: администратор удаляет загруженную фотографию')
-  with sqlite3.connect(fixture/'school.db') as db:
+  with closing(sqlite3.connect(fixture/'school.db')) as db, db:
    learner=db.execute("select user from credentials where phone='79000000061'").fetchone()[0]
    lead=db.execute("select id from leads where goal='HTTP biology test'").fetchone()[0]
   code,body,_=admin.post({'action':'confirmlead','id':lead,'slot':slot,'student':learner})
@@ -129,7 +129,7 @@ with tempfile.TemporaryDirectory(prefix='onlineTutor-http-') as temporary:
   code,body,_=student.post({'action':'logout'})
   code,body,_=student.get('/?view=desk')
   check('ЛИЧНЫЙ КАБИНЕТ' in body and "type='password'" in body and 'HTTP biology test' not in body,'Выход закрывает кабинет')
-  with sqlite3.connect(fixture/'school.db') as db:
+  with closing(sqlite3.connect(fixture/'school.db')) as db, db:
    check(db.execute('select count(*) from sessions where user=?',(learner,)).fetchone()[0]==0,'Выход удаляет сеанс на сервере')
   code,body,_=student.post({'action':'login','phone':'79000000061','password':password})
   check(code==200 and 'HTTP biology test' in body,'Повторный вход восстанавливает доступ к своему расписанию')
@@ -140,13 +140,13 @@ with tempfile.TemporaryDirectory(prefix='onlineTutor-http-') as temporary:
   code,body,_=admin.post(record)
   check(code==200 and '4750 ₽' in body,'HTTP: пакет из пяти занятий рассчитан сервером со скидкой 5%')
   admin.post(record)
-  with sqlite3.connect(fixture/'school.db') as db:
+  with closing(sqlite3.connect(fixture/'school.db')) as db, db:
    check(db.execute('select count(*) from subscriptions where operation_key=?',(operation,)).fetchone()[0]==1,'HTTP: повтор учёта оплаты не создаёт дубликат')
    check(db.execute('select discount from subscriptions where operation_key=?',(operation,)).fetchone()[0]==5,'HTTP: подставленная клиентом скидка не принимается')
   yesterday=__import__('datetime').date.today()-__import__('datetime').timedelta(days=2)
   code,body,_=admin.post({'action':'newlesson','student':str(learner),'tutor':'8','format':'single','day':str(yesterday),'hour':'10:00','duration':'60'})
   check(code==200,'HTTP: администратор назначает регулярное занятие')
-  with sqlite3.connect(fixture/'school.db') as db:
+  with closing(sqlite3.connect(fixture/'school.db')) as db, db:
    lessonId=db.execute('select max(id) from lessons').fetchone()[0]
   teacher=Client();teacher.get('/?view=login');teacher.post({'action':'login','phone':'79000000052','password':password})
   code,body,_=teacher.post({'action':'finishlesson','id':lessonId,'result':'completed','charge':'yes'})
@@ -165,13 +165,13 @@ with tempfile.TemporaryDirectory(prefix='onlineTutor-http-') as temporary:
    check(code==403,'HTTP: '+label+' не добавляет предмет подстановкой u')
   code,body,redirect=admin.post({'action':'newsubject','title':'HTTP логика'})
   check(code==200 and 'tab=subjects' in redirect and 'Сохранить название' in body,'HTTP: администратор добавляет предмет в своём разделе')
-  with sqlite3.connect(fixture/'school.db') as db:subject=str(db.execute("select id from subjects where title='HTTP логика'").fetchone()[0])
+  with closing(sqlite3.connect(fixture/'school.db')) as db, db:subject=str(db.execute("select id from subjects where title='HTTP логика'").fetchone()[0])
   code,body,_=visitor.get('/?view=subjects')
   check('HTTP логика' in body and 'Подбираем преподавателя' in body,'HTTP: предмет без репетитора виден с предложением оставить заявку')
   code,body,_=visitor.get('/?view=apply&subject_id='+subject)
   check("name='subject_id' value='"+subject+"'" in body and 'HTTP логика' in body,'HTTP: общая форма сохраняет выбранный предмет')
   code,body,_=visitor.post({'action':'inquire','name':'Catalog parent','phone':'79000000064','goal':'HTTP empty subject','subject_id':subject})
-  with sqlite3.connect(fixture/'school.db') as db:
+  with closing(sqlite3.connect(fixture/'school.db')) as db, db:
    stored=db.execute("select subject_id,tutor from leads where goal='HTTP empty subject'").fetchone()
   check(code==200 and stored==(int(subject),None),'HTTP: заявка на пустой предмет сохраняется без преподавателя')
   code,body,_=admin.post({'action':'assignsubject','tutor':'8','subject_id':subject,'catalog_from':'subjects'})
@@ -182,7 +182,7 @@ with tempfile.TemporaryDirectory(prefix='onlineTutor-http-') as temporary:
   code,body,_=admin.post({'action':'renamesubject','subject_id':subject,'title':'HTTP логическое мышление'})
   check(code==200 and 'HTTP логическое мышление' in body,'HTTP: администратор переименовывает предмет')
   code,body,_=admin.post({'action':'newtutor','name':'HTTP новый педагог','subject_id':subject,'years':'2','about':'HTTP описание'})
-  with sqlite3.connect(fixture/'school.db') as db:tutor=str(db.execute("select id from users where name='HTTP новый педагог'").fetchone()[0])
+  with closing(sqlite3.connect(fixture/'school.db')) as db, db:tutor=str(db.execute("select id from users where name='HTTP новый педагог'").fetchone()[0])
   check(code==200 and 'HTTP новый педагог' in body and 'Открепить' in body,'HTTP: новый репетитор создаётся из административной формы')
   code,_,_=admin.post({'action':'hidetutor','tutor':tutor})
   code,body,_=visitor.get('/?view=tutors&subject='+subject)
