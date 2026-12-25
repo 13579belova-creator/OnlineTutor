@@ -35,6 +35,9 @@ class Orm {
     void debitLesson(int lesson, int subscription);
     void addAvailability(int tutor, const std::string& day, const std::string& hour);
     void removeAvailability(int id);
+    void createLead(const std::string& name, const std::string& phone, const std::string& goal,
+                    const std::string& tutor, const std::string& slot, const std::string& day,
+                    const std::string& hour, const std::string& subject);
     void renameUser(int id, const std::string& name);
     void editTutorProfile(int tutor, int years, const std::string& about);
     void addSubject(const std::string& title);

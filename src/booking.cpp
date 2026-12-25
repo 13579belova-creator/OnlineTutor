@@ -223,10 +223,7 @@ bool School::processBooking(int user, Form& f, UserRole role) {
                    {name, phone, goal, tutor, day, hour, subject})
                  .empty())
             return true;
-        query(
-            "INSERT INTO leads(name,phone,goal,tutor,slot,requested_day,requested_hour,subject_id) "
-            "VALUES(?,?,?,nullif(?,''),nullif(?,''),nullif(?,''),nullif(?,''),nullif(?,''))",
-            {name, phone, goal, tutor, slot, day, hour, subject});
+        orm->createLead(name, phone, goal, tutor, slot, day, hour, subject);
         return true;
     }
     if (action == "hidetutor" || action == "restoretutor") {

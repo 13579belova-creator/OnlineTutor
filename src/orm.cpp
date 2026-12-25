@@ -14,6 +14,10 @@ struct UserRecord {
 struct LeadRecord {
     int id;
     std::string status;
+    std::string name, phone, goal;
+    std::optional<int> tutor, slot;
+    std::optional<std::string> day, hour;
+    std::optional<int> subject;
 };
 
 struct TrialRecord {
@@ -71,7 +75,13 @@ auto makeUserStorage(const char* filename) {
         make_table("subjects", make_column("id", &SubjectRecord::id, primary_key()),
                    make_column("title", &SubjectRecord::title)),
         make_table("leads", make_column("id", &LeadRecord::id, primary_key()),
-                   make_column("status", &LeadRecord::status)),
+                   make_column("status", &LeadRecord::status),
+                   make_column("name", &LeadRecord::name), make_column("phone", &LeadRecord::phone),
+                   make_column("goal", &LeadRecord::goal), make_column("tutor", &LeadRecord::tutor),
+                   make_column("slot", &LeadRecord::slot),
+                   make_column("requested_day", &LeadRecord::day),
+                   make_column("requested_hour", &LeadRecord::hour),
+                   make_column("subject_id", &LeadRecord::subject)),
         make_table("trial_lessons", make_column("id", &TrialRecord::id, primary_key()),
                    make_column("status", &TrialRecord::status)),
         make_table("credentials", make_column("user", &CredentialData::user, primary_key()),
@@ -247,4 +257,21 @@ void Orm::renameSubject(int id, const std::string& title) {
     using namespace sqlite_orm;
     impl->storage.update_all(set(c(&SubjectRecord::title) = title),
                              where(c(&SubjectRecord::id) == id));
+}
+
+void Orm::createLead(const std::string& name, const std::string& phone, const std::string& goal,
+                     const std::string& tutor, const std::string& slot, const std::string& day,
+                     const std::string& hour, const std::string& subject) {
+    using namespace sqlite_orm;
+    auto number = [](const std::string& value) -> std::optional<int> {
+        return value.empty() ? std::nullopt : std::optional<int>(integer(value));
+    };
+    auto text = [](const std::string& value) -> std::optional<std::string> {
+        return value.empty() ? std::nullopt : std::optional<std::string>(value);
+    };
+    LeadRecord lead{0,         "new",      name,           phone, goal, number(tutor), number(slot),
+                    text(day), text(hour), number(subject)};
+    impl->storage.insert(lead, columns(&LeadRecord::name, &LeadRecord::phone, &LeadRecord::goal,
+                                       &LeadRecord::tutor, &LeadRecord::slot, &LeadRecord::day,
+                                       &LeadRecord::hour, &LeadRecord::subject));
 }
