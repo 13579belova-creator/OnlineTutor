@@ -1,4 +1,5 @@
 #include "auth.hpp"
+#include "orm.hpp"
 #include <array>
 #include <cstdlib>
 #include <stdexcept>
@@ -159,10 +160,7 @@ string normalizedPhone(const string& raw) {
 }
 string Auth::newSession(int user) {
     string token = randomToken();
-    school.query("DELETE FROM sessions WHERE expires<=cast(strftime('%s','now') AS INTEGER)");
-    school.query("INSERT INTO sessions(token_hash,user,expires) "
-                 "VALUES(?,?,cast(strftime('%s','now') AS INTEGER)+28800)",
-                 {sha256(token), to_string(user)});
+    school.orm->createSession(sha256(token), user, static_cast<long long>(time(nullptr)));
     return token;
 }
 string Auth::registerAccount(const Form& form) {
@@ -246,14 +244,11 @@ string Auth::login(const string& rawPhone, const string& password) {
 int Auth::userForSession(const string& token) {
     if (!validToken(token))
         return 0;
-    auto rows = school.query("SELECT user FROM sessions WHERE token_hash=? AND "
-                             "expires>cast(strftime('%s','now') AS INTEGER)",
-                             {sha256(token)});
-    return rows.empty() ? 0 : integer(rows[0][0]);
+    return school.orm->userForSession(sha256(token), static_cast<long long>(time(nullptr)));
 }
 void Auth::logout(const string& token) {
     if (validToken(token))
-        school.query("DELETE FROM sessions WHERE token_hash=?", {sha256(token)});
+        school.orm->deleteSession(sha256(token));
 }
 void Auth::createLogin(int user, const string& rawPhone, const string& password) {
     string phone = normalizedPhone(rawPhone);

@@ -21,6 +21,13 @@ int runOrmTests() {
     sqlite3* db = orm.connection();
     execute(db, "CREATE TABLE users(id INTEGER PRIMARY KEY, role TEXT NOT NULL)");
     execute(db, "INSERT INTO users VALUES(1,'student')");
+    execute(db, "CREATE TABLE sessions(token_hash TEXT PRIMARY KEY, user INTEGER NOT NULL, expires "
+                "INTEGER NOT NULL)");
+    orm.createSession("test-token", 1, 1000);
+    check(orm.userForSession("test-token", 29799) == 1, "Сеанс действует до истечения срока");
+    check(orm.userForSession("test-token", 29800) == 0, "Сеанс истекает точно на границе");
+    orm.deleteSession("test-token");
+    check(orm.userForSession("test-token", 1000) == 0, "Выход отзывает сеанс через ORM");
     execute(db, "CREATE TABLE leads(id INTEGER PRIMARY KEY, status TEXT NOT NULL)");
     execute(db, "INSERT INTO leads VALUES(1,'new')");
     execute(db, "CREATE TABLE trial_lessons(id INTEGER PRIMARY KEY, status TEXT NOT NULL)");

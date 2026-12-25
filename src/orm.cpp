@@ -20,6 +20,12 @@ struct TrialRecord {
     std::string status;
 };
 
+struct SessionRecord {
+    std::string tokenHash;
+    int user;
+    long long expires;
+};
+
 struct StudentTutorRecord {
     int student;
     int tutor;
@@ -35,6 +41,9 @@ auto makeUserStorage(const char* filename) {
                    make_column("status", &LeadRecord::status)),
         make_table("trial_lessons", make_column("id", &TrialRecord::id, primary_key()),
                    make_column("status", &TrialRecord::status)),
+        make_table("sessions", make_column("token_hash", &SessionRecord::tokenHash, primary_key()),
+                   make_column("user", &SessionRecord::user),
+                   make_column("expires", &SessionRecord::expires)),
         make_table("student_tutor_links", make_column("student", &StudentTutorRecord::student),
                    make_column("tutor", &StudentTutorRecord::tutor),
                    primary_key(&StudentTutorRecord::student, &StudentTutorRecord::tutor)));
@@ -98,4 +107,19 @@ void Orm::detachStudent(int student, int tutor) {
     using namespace sqlite_orm;
     impl->storage.remove_all<StudentTutorRecord>(where(c(&StudentTutorRecord::student) == student &&
                                                        c(&StudentTutorRecord::tutor) == tutor));
+}
+
+void Orm::createSession(const std::string& tokenHash, int user, long long now) {
+    using namespace sqlite_orm;
+    impl->storage.remove_all<SessionRecord>(where(c(&SessionRecord::expires) <= now));
+    impl->storage.insert(
+        SessionRecord{tokenHash, user, now + 28800},
+        columns(&SessionRecord::tokenHash, &SessionRecord::user, &SessionRecord::expires));
+}
+int Orm::userForSession(const std::string& tokenHash, long long now) {
+    auto session = impl->storage.get_pointer<SessionRecord>(tokenHash);
+    return session && session->expires > now ? session->user : 0;
+}
+void Orm::deleteSession(const std::string& tokenHash) {
+    impl->storage.remove<SessionRecord>(tokenHash);
 }

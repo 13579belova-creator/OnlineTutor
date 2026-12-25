@@ -20,6 +20,9 @@ class Orm {
     void setTrialStatus(int id, LessonStatus status);
     void attachStudent(int student, int tutor);
     void detachStudent(int student, int tutor);
+    void createSession(const std::string& tokenHash, int user, long long now);
+    int userForSession(const std::string& tokenHash, long long now);
+    void deleteSession(const std::string& tokenHash);
 
   private:
     struct Impl;

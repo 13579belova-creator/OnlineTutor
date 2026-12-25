@@ -29,6 +29,7 @@ struct PackageQuote {
 class Orm;
 
 class School {
+    friend class Auth;
     std::unique_ptr<Orm> orm;
     sqlite3* db = nullptr;
     void process(int user, Form& form);
