@@ -175,7 +175,7 @@ string Auth::registerAccount(const Form& form) {
     string salt = randomToken(), hash = passwordHash(password, salt);
     school.query("BEGIN IMMEDIATE");
     try {
-        if (!school.query("SELECT user FROM credentials WHERE phone=?", {phone}).empty())
+        if (school.orm->credentialByPhone(phone).has_value())
             throw Problem{
                 409,
                 "Не удалось создать аккаунт. Проверьте данные или войдите в существующий кабинет."};
@@ -203,9 +203,7 @@ string Auth::registerAccount(const Form& form) {
                          {uid, subject});
             school.query("INSERT INTO tutor_visibility(tutor,hidden) VALUES(?,1)", {uid});
         }
-        school.query(
-            "INSERT INTO credentials(user,phone,salt,password_hash,iterations) VALUES(?,?,?,?,?)",
-            {to_string(user), phone, salt, hash, to_string(iterations)});
+        school.orm->insertCredential(CredentialData{user, phone, salt, hash, iterations});
         string token = newSession(user);
         school.query("COMMIT");
         return token;
@@ -228,18 +226,17 @@ string Auth::login(const string& rawPhone, const string& password) {
     auto found = failures.find(phone);
     if (found != failures.end() && found->second.first >= 5 && found->second.second + 60 > now)
         throw Problem{429, "Слишком много попыток. Попробуйте через минуту."};
-    auto rows = school.query(
-        "SELECT user,salt,password_hash,iterations FROM credentials WHERE phone=?", {phone});
-    string hash = passwordHash(password, rows.empty() ? string(64, '0') : rows[0][1],
-                               rows.empty() ? iterations : integer(rows[0][3]));
-    if (rows.empty() || !secureEqual(hash, rows[0][2])) {
+    auto credential = school.orm->credentialByPhone(phone);
+    string hash = passwordHash(password, credential ? credential->salt : string(64, '0'),
+                               credential ? credential->iterations : iterations);
+    if (!credential || !secureEqual(hash, credential->passwordHash)) {
         auto& attempt = failures[phone];
         ++attempt.first;
         attempt.second = now;
         throw Problem{401, "Неверный телефон или пароль."};
     }
     failures.erase(phone);
-    return newSession(integer(rows[0][0]));
+    return newSession(credential->user);
 }
 int Auth::userForSession(const string& token) {
     if (!validToken(token))
@@ -254,13 +251,9 @@ void Auth::createLogin(int user, const string& rawPhone, const string& password)
     string phone = normalizedPhone(rawPhone);
     checkedPassword(password);
     school.one("SELECT id FROM users WHERE id=?", {to_string(user)});
-    if (!school
-             .query("SELECT user FROM credentials WHERE user=? OR phone=?",
-                    {to_string(user), phone})
-             .empty())
+    if (school.orm->credentialExists(user, phone))
         throw Problem{409, "Для этого профиля или телефона вход уже настроен."};
     string salt = randomToken();
-    school.query(
-        "INSERT INTO credentials(user,phone,salt,password_hash,iterations) VALUES(?,?,?,?,?)",
-        {to_string(user), phone, salt, passwordHash(password, salt), to_string(iterations)});
+    school.orm->insertCredential(
+        CredentialData{user, phone, salt, passwordHash(password, salt), iterations});
 }

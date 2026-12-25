@@ -41,6 +41,11 @@ auto makeUserStorage(const char* filename) {
                    make_column("status", &LeadRecord::status)),
         make_table("trial_lessons", make_column("id", &TrialRecord::id, primary_key()),
                    make_column("status", &TrialRecord::status)),
+        make_table("credentials", make_column("user", &CredentialData::user, primary_key()),
+                   make_column("phone", &CredentialData::phone),
+                   make_column("salt", &CredentialData::salt),
+                   make_column("password_hash", &CredentialData::passwordHash),
+                   make_column("iterations", &CredentialData::iterations)),
         make_table("sessions", make_column("token_hash", &SessionRecord::tokenHash, primary_key()),
                    make_column("user", &SessionRecord::user),
                    make_column("expires", &SessionRecord::expires)),
@@ -122,4 +127,25 @@ int Orm::userForSession(const std::string& tokenHash, long long now) {
 }
 void Orm::deleteSession(const std::string& tokenHash) {
     impl->storage.remove<SessionRecord>(tokenHash);
+}
+
+std::optional<CredentialData> Orm::credentialByPhone(const std::string& phone) {
+    using namespace sqlite_orm;
+    auto rows = impl->storage.get_all<CredentialData>(where(c(&CredentialData::phone) == phone));
+    if (rows.empty())
+        return std::nullopt;
+    return rows.front();
+}
+bool Orm::credentialExists(int user, const std::string& phone) {
+    using namespace sqlite_orm;
+    return !impl->storage
+                .get_all<CredentialData>(
+                    where(c(&CredentialData::user) == user || c(&CredentialData::phone) == phone))
+                .empty();
+}
+void Orm::insertCredential(const CredentialData& credential) {
+    using namespace sqlite_orm;
+    impl->storage.insert(credential, columns(&CredentialData::user, &CredentialData::phone,
+                                             &CredentialData::salt, &CredentialData::passwordHash,
+                                             &CredentialData::iterations));
 }

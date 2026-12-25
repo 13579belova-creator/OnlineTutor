@@ -2,9 +2,17 @@
 
 #include "states.hpp"
 #include <memory>
+#include <optional>
 #include <string>
 
 struct sqlite3;
+struct CredentialData {
+    int user;
+    std::string phone;
+    std::string salt;
+    std::string passwordHash;
+    int iterations;
+};
 
 // Owns the ORM storage and its SQLite connection for the entire School lifetime.
 class Orm {
@@ -23,6 +31,9 @@ class Orm {
     void createSession(const std::string& tokenHash, int user, long long now);
     int userForSession(const std::string& tokenHash, long long now);
     void deleteSession(const std::string& tokenHash);
+    std::optional<CredentialData> credentialByPhone(const std::string& phone);
+    bool credentialExists(int user, const std::string& phone);
+    void insertCredential(const CredentialData& credential);
 
   private:
     struct Impl;
