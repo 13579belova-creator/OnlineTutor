@@ -26,6 +26,11 @@ struct SessionRecord {
     long long expires;
 };
 
+struct TutorSubjectRecord {
+    int tutor;
+    int subject;
+};
+
 struct StudentTutorRecord {
     int student;
     int tutor;
@@ -49,6 +54,9 @@ auto makeUserStorage(const char* filename) {
         make_table("sessions", make_column("token_hash", &SessionRecord::tokenHash, primary_key()),
                    make_column("user", &SessionRecord::user),
                    make_column("expires", &SessionRecord::expires)),
+        make_table("tutor_subject_links", make_column("tutor", &TutorSubjectRecord::tutor),
+                   make_column("subject", &TutorSubjectRecord::subject),
+                   primary_key(&TutorSubjectRecord::tutor, &TutorSubjectRecord::subject)),
         make_table("student_tutor_links", make_column("student", &StudentTutorRecord::student),
                    make_column("tutor", &StudentTutorRecord::tutor),
                    primary_key(&StudentTutorRecord::student, &StudentTutorRecord::tutor)));
@@ -148,4 +156,27 @@ void Orm::insertCredential(const CredentialData& credential) {
     impl->storage.insert(credential, columns(&CredentialData::user, &CredentialData::phone,
                                              &CredentialData::salt, &CredentialData::passwordHash,
                                              &CredentialData::iterations));
+}
+
+void Orm::assignSubject(int tutor, int subject) {
+    using namespace sqlite_orm;
+    auto condition =
+        where(c(&TutorSubjectRecord::tutor) == tutor && c(&TutorSubjectRecord::subject) == subject);
+    if (impl->storage.get_all<TutorSubjectRecord>(condition).empty())
+        impl->storage.replace(TutorSubjectRecord{tutor, subject});
+}
+void Orm::unassignSubject(int tutor, int subject) {
+    using namespace sqlite_orm;
+    impl->storage.remove_all<TutorSubjectRecord>(where(c(&TutorSubjectRecord::tutor) == tutor &&
+                                                       c(&TutorSubjectRecord::subject) == subject));
+}
+void Orm::removeSubjectAssignments(int subject) {
+    using namespace sqlite_orm;
+    impl->storage.remove_all<TutorSubjectRecord>(where(c(&TutorSubjectRecord::subject) == subject));
+}
+void Orm::revokeTutorAccess(int tutor) {
+    using namespace sqlite_orm;
+    impl->storage.remove_all<SessionRecord>(where(c(&SessionRecord::user) == tutor));
+    impl->storage.remove_all<CredentialData>(where(c(&CredentialData::user) == tutor));
+    impl->storage.remove_all<StudentTutorRecord>(where(c(&StudentTutorRecord::tutor) == tutor));
 }

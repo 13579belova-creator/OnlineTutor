@@ -131,7 +131,7 @@ bool School::processCatalog(int user, Form& f, UserRole role) {
         query("INSERT INTO subject_visibility(subject,hidden) VALUES(?,1) ON CONFLICT(subject) DO "
               "UPDATE SET hidden=1",
               {id});
-        query("DELETE FROM tutor_subject_links WHERE subject=?", {id});
+        orm->removeSubjectAssignments(integer(id));
         return true;
     }
     if (action == "deletetutor") {
@@ -143,9 +143,7 @@ bool School::processCatalog(int user, Form& f, UserRole role) {
         query("INSERT INTO tutor_visibility(tutor,hidden) VALUES(?,1) ON CONFLICT(tutor) DO UPDATE "
               "SET hidden=1",
               {tutor});
-        query("DELETE FROM sessions WHERE user=?", {tutor});
-        query("DELETE FROM credentials WHERE user=?", {tutor});
-        query("DELETE FROM student_tutor_links WHERE tutor=?", {tutor});
+        orm->revokeTutorAccess(integer(tutor));
         return true;
     }
     if (action == "attachstudent" || action == "detachstudent") {
@@ -235,10 +233,9 @@ bool School::processCatalog(int user, Form& f, UserRole role) {
         one("SELECT id FROM subjects WHERE id=? AND NOT EXISTS(SELECT 1 FROM subject_visibility "
             "WHERE subject=? AND hidden=1)",
             {subject, subject});
-        query("INSERT OR IGNORE INTO tutor_subject_links(tutor,subject) VALUES(?,?)",
-              {tutor, subject});
+        orm->assignSubject(integer(tutor), integer(subject));
     } else
-        query("DELETE FROM tutor_subject_links WHERE tutor=? AND subject=?", {tutor, subject});
+        orm->unassignSubject(integer(tutor), integer(subject));
     return true;
 }
 

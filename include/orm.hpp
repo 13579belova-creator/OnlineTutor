@@ -28,6 +28,10 @@ class Orm {
     void setTrialStatus(int id, LessonStatus status);
     void attachStudent(int student, int tutor);
     void detachStudent(int student, int tutor);
+    void assignSubject(int tutor, int subject);
+    void unassignSubject(int tutor, int subject);
+    void removeSubjectAssignments(int subject);
+    void revokeTutorAccess(int tutor);
     void createSession(const std::string& tokenHash, int user, long long now);
     int userForSession(const std::string& tokenHash, long long now);
     void deleteSession(const std::string& tokenHash);

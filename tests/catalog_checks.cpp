@@ -240,6 +240,19 @@ int runCatalogTests() {
               "После перезапуска фотография сохраняется, а демонстрационные карточки не "
               "возвращаются");
     }
+    {
+        School db(":memory:");
+        db.query("UPDATE tutor_visibility SET hidden=0");
+        db.act(200, {{"action", "attachstudent"}, {"student", "101"}, {"tutor", "8"}});
+        db.query("INSERT INTO credentials(user,phone,salt,password_hash,iterations) "
+                 "VALUES(8,'79000000042','salt','hash',600000)");
+        db.query("INSERT INTO sessions(token_hash,user,expires) VALUES('token',8,9999999999)");
+        db.act(200, {{"action", "deletetutor"}, {"tutor", "8"}});
+        check(db.query("SELECT user FROM credentials WHERE user=8").empty() &&
+                  db.query("SELECT user FROM sessions WHERE user=8").empty() &&
+                  db.query("SELECT tutor FROM student_tutor_links WHERE tutor=8").empty(),
+              "Удаление преподавателя отзывает вход, сеансы и привязки");
+    }
     cout << "Проверки управления каталогом пройдены." << endl;
     return 0;
 }
