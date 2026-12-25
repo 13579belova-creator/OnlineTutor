@@ -248,8 +248,7 @@ bool School::processBooking(int user, Form& f, UserRole role) {
             checkedHour(f["hour"]);
             if (f["day"] + " " + f["hour"] <= localNow())
                 throw Problem{400, "Укажите будущее время."};
-            query("INSERT OR IGNORE INTO availability(tutor,day,hour) VALUES(?,?,?)",
-                  {uid, f["day"], f["hour"]});
+            orm->addAvailability(user, f["day"], f["hour"]);
         } else {
             string month = f["month"];
             if (month.size() != 7 || month[4] != '-')
@@ -284,9 +283,7 @@ bool School::processBooking(int user, Form& f, UserRole role) {
                         string hour = (m / 60 < 10 ? "0" : "") + to_string(m / 60) +
                                       (m % 60 == 0 ? ":00" : ":30");
                         if (day + " " + hour > localNow())
-                            query(
-                                "INSERT OR IGNORE INTO availability(tutor,day,hour) VALUES(?,?,?)",
-                                {uid, day, hour});
+                            orm->addAvailability(user, day, hour);
                     }
             }
             if (!hasMonth)
@@ -303,7 +300,7 @@ bool School::processBooking(int user, Form& f, UserRole role) {
         if (timeBusy(a[0], "", a[1], a[2], 30))
             throw Problem{
                 409, "На это время уже назначено занятие. Сначала обратитесь к администратору."};
-        query("DELETE FROM availability WHERE id=?", {id});
+        orm->removeAvailability(integer(id));
         return true;
     }
     if (action == "contactlead" || action == "rejectlead" || action == "confirmlead") {

@@ -166,9 +166,8 @@ bool School::processCatalog(int user, Form& f, UserRole role) {
         int years = integer(f["years"]);
         if (years < 0 || years > 80 || f["about"].size() > 4000)
             throw Problem{400, "Проверьте стаж и описание."};
-        query("UPDATE users SET name=? WHERE id=?", {name, tutor});
-        query("UPDATE tutor_subjects SET years=?,about=? WHERE tutor=?",
-              {to_string(years), f["about"], tutor});
+        orm->renameUser(integer(tutor), name);
+        orm->editTutorProfile(integer(tutor), years, f["about"]);
         saveTutorPhoto(tutor, f);
         return true;
     }
@@ -199,9 +198,9 @@ bool School::processCatalog(int user, Form& f, UserRole role) {
                 throw Problem{409, "Предмет с таким названием уже существует."};
             }
         if (action == "newsubject")
-            query("INSERT INTO subjects(title) VALUES(?)", {title});
+            orm->addSubject(title);
         else
-            query("UPDATE subjects SET title=? WHERE id=?", {title, id});
+            orm->renameSubject(integer(id), title);
         return true;
     }
     if (action == "hidesubject" || action == "restoresubject") {
@@ -221,9 +220,8 @@ bool School::processCatalog(int user, Form& f, UserRole role) {
         int years = integer(f["years"]);
         if (years > 80 || f["about"].size() > 4000)
             throw Problem{400, "Проверьте стаж и описание преподавателя."};
-        query("UPDATE users SET name=? WHERE id=?", {name, tutor});
-        query("UPDATE tutor_subjects SET years=?,about=? WHERE tutor=?",
-              {to_string(years), f["about"], tutor});
+        orm->renameUser(integer(tutor), name);
+        orm->editTutorProfile(integer(tutor), years, f["about"]);
         saveTutorPhoto(tutor, f);
         return true;
     }

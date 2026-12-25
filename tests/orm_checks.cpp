@@ -19,8 +19,9 @@ void check(bool value, const char* message) {
 int runOrmTests() {
     Orm orm(":memory:");
     sqlite3* db = orm.connection();
-    execute(db, "CREATE TABLE users(id INTEGER PRIMARY KEY, role TEXT NOT NULL)");
-    execute(db, "INSERT INTO users VALUES(1,'student')");
+    execute(db,
+            "CREATE TABLE users(id INTEGER PRIMARY KEY, role TEXT NOT NULL, name TEXT NOT NULL)");
+    execute(db, "INSERT INTO users VALUES(1,'student','test')");
     execute(db, "CREATE TABLE sessions(token_hash TEXT PRIMARY KEY, user INTEGER NOT NULL, expires "
                 "INTEGER NOT NULL)");
     orm.createSession("test-token", 1, 1000);

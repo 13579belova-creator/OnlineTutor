@@ -8,6 +8,7 @@ namespace {
 struct UserRecord {
     int id;
     std::string role;
+    std::string name;
 };
 
 struct LeadRecord {
@@ -24,6 +25,22 @@ struct SessionRecord {
     std::string tokenHash;
     int user;
     long long expires;
+};
+
+struct TutorProfileRecord {
+    int tutor;
+    int years;
+    std::string about;
+};
+struct SubjectRecord {
+    int id;
+    std::string title;
+};
+struct AvailabilityRecord {
+    int id;
+    int tutor;
+    std::string day;
+    std::string hour;
 };
 
 struct LessonDebitRecord {
@@ -46,7 +63,13 @@ auto makeUserStorage(const char* filename) {
     return make_storage(
         filename,
         make_table("users", make_column("id", &UserRecord::id, primary_key()),
-                   make_column("role", &UserRecord::role)),
+                   make_column("role", &UserRecord::role), make_column("name", &UserRecord::name)),
+        make_table("tutor_subjects",
+                   make_column("tutor", &TutorProfileRecord::tutor, primary_key()),
+                   make_column("years", &TutorProfileRecord::years),
+                   make_column("about", &TutorProfileRecord::about)),
+        make_table("subjects", make_column("id", &SubjectRecord::id, primary_key()),
+                   make_column("title", &SubjectRecord::title)),
         make_table("leads", make_column("id", &LeadRecord::id, primary_key()),
                    make_column("status", &LeadRecord::status)),
         make_table("trial_lessons", make_column("id", &TrialRecord::id, primary_key()),
@@ -59,6 +82,10 @@ auto makeUserStorage(const char* filename) {
         make_table("sessions", make_column("token_hash", &SessionRecord::tokenHash, primary_key()),
                    make_column("user", &SessionRecord::user),
                    make_column("expires", &SessionRecord::expires)),
+        make_table("availability", make_column("id", &AvailabilityRecord::id, primary_key()),
+                   make_column("tutor", &AvailabilityRecord::tutor),
+                   make_column("day", &AvailabilityRecord::day),
+                   make_column("hour", &AvailabilityRecord::hour)),
         make_table("lesson_debits",
                    make_column("lesson", &LessonDebitRecord::lesson, primary_key()),
                    make_column("subscription", &LessonDebitRecord::subscription)),
@@ -193,4 +220,31 @@ void Orm::debitLesson(int lesson, int subscription) {
     using namespace sqlite_orm;
     impl->storage.insert(LessonDebitRecord{lesson, subscription},
                          columns(&LessonDebitRecord::lesson, &LessonDebitRecord::subscription));
+}
+
+void Orm::addAvailability(int tutor, const std::string& day, const std::string& hour) {
+    using namespace sqlite_orm;
+    auto condition =
+        where(c(&AvailabilityRecord::tutor) == tutor && c(&AvailabilityRecord::day) == day &&
+              c(&AvailabilityRecord::hour) == hour);
+    if (impl->storage.get_all<AvailabilityRecord>(condition).empty())
+        impl->storage.insert(AvailabilityRecord{0, tutor, day, hour});
+}
+void Orm::removeAvailability(int id) { impl->storage.remove<AvailabilityRecord>(id); }
+
+void Orm::renameUser(int id, const std::string& name) {
+    using namespace sqlite_orm;
+    impl->storage.update_all(set(c(&UserRecord::name) = name), where(c(&UserRecord::id) == id));
+}
+void Orm::editTutorProfile(int tutor, int years, const std::string& about) {
+    using namespace sqlite_orm;
+    impl->storage.update_all(
+        set(c(&TutorProfileRecord::years) = years, c(&TutorProfileRecord::about) = about),
+        where(c(&TutorProfileRecord::tutor) == tutor));
+}
+void Orm::addSubject(const std::string& title) { impl->storage.insert(SubjectRecord{0, title}); }
+void Orm::renameSubject(int id, const std::string& title) {
+    using namespace sqlite_orm;
+    impl->storage.update_all(set(c(&SubjectRecord::title) = title),
+                             where(c(&SubjectRecord::id) == id));
 }
