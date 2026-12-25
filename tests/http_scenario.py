@@ -4,7 +4,10 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from http.cookiejar import CookieJar
 from pathlib import Path
+from contextlib import closing
 import re,sqlite3,sys,subprocess,tempfile,shutil,os,hashlib,secrets,datetime,base64
+if hasattr(sys.stdout, 'reconfigure'):
+ sys.stdout.reconfigure(encoding='utf-8', errors='backslashreplace')
 project=Path(__file__).resolve().parent.parent
 if len(sys.argv)!=2:
  raise SystemExit('Usage: python tests/http_scenario.py PATH_TO_SCHOOL_EXE')
@@ -13,7 +16,7 @@ if not exe.is_file():raise SystemExit('Build the application first: '+str(exe))
 with tempfile.TemporaryDirectory(prefix='onlineTutor-http-') as temporary:
  fixture=Path(temporary)
  shutil.copytree(project/'data',fixture/'data');shutil.copytree(project/'web',fixture/'web')
- with sqlite3.connect(fixture/'school.db') as db:
+ with closing(sqlite3.connect(fixture/'school.db')) as db, db:
   db.execute('PRAGMA foreign_keys=ON')
   db.executescript((fixture/'data/demo.sql').read_text(encoding='utf-8'))
   for migration in sorted((fixture/'data').glob('[0-9]*.sql')):db.executescript(migration.read_text(encoding='utf-8'))
