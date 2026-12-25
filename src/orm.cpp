@@ -26,6 +26,11 @@ struct SessionRecord {
     long long expires;
 };
 
+struct LessonDebitRecord {
+    int lesson;
+    int subscription;
+};
+
 struct TutorSubjectRecord {
     int tutor;
     int subject;
@@ -54,6 +59,9 @@ auto makeUserStorage(const char* filename) {
         make_table("sessions", make_column("token_hash", &SessionRecord::tokenHash, primary_key()),
                    make_column("user", &SessionRecord::user),
                    make_column("expires", &SessionRecord::expires)),
+        make_table("lesson_debits",
+                   make_column("lesson", &LessonDebitRecord::lesson, primary_key()),
+                   make_column("subscription", &LessonDebitRecord::subscription)),
         make_table("tutor_subject_links", make_column("tutor", &TutorSubjectRecord::tutor),
                    make_column("subject", &TutorSubjectRecord::subject),
                    primary_key(&TutorSubjectRecord::tutor, &TutorSubjectRecord::subject)),
@@ -179,4 +187,10 @@ void Orm::revokeTutorAccess(int tutor) {
     impl->storage.remove_all<SessionRecord>(where(c(&SessionRecord::user) == tutor));
     impl->storage.remove_all<CredentialData>(where(c(&CredentialData::user) == tutor));
     impl->storage.remove_all<StudentTutorRecord>(where(c(&StudentTutorRecord::tutor) == tutor));
+}
+
+void Orm::debitLesson(int lesson, int subscription) {
+    using namespace sqlite_orm;
+    impl->storage.insert(LessonDebitRecord{lesson, subscription},
+                         columns(&LessonDebitRecord::lesson, &LessonDebitRecord::subscription));
 }

@@ -1,4 +1,5 @@
 #include "school.hpp"
+#include "orm.hpp"
 #include <ctime>
 #include <algorithm>
 #include <iomanip>
@@ -223,8 +224,7 @@ bool School::processTeaching(int user, Form& f, UserRole role) {
             if (packages.empty())
                 throw Problem{409, "Нет оплаченных занятий у этого преподавателя. Администратор "
                                    "должен учесть оплату абонемента."};
-            query("INSERT INTO lesson_debits(lesson,subscription) VALUES(?,?)",
-                  {id, packages[0][0]});
+            orm->debitLesson(integer(id), integer(packages[0][0]));
         }
         query("UPDATE lessons SET status=?,cancel_at=nullif(?,''),marked_by=?,marked_at=?,note=? "
               "WHERE id=?",

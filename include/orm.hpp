@@ -32,6 +32,7 @@ class Orm {
     void unassignSubject(int tutor, int subject);
     void removeSubjectAssignments(int subject);
     void revokeTutorAccess(int tutor);
+    void debitLesson(int lesson, int subscription);
     void createSession(const std::string& tokenHash, int user, long long now);
     int userForSession(const std::string& tokenHash, long long now);
     void deleteSession(const std::string& tokenHash);
