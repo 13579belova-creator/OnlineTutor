@@ -17,6 +17,7 @@ class Orm {
     sqlite3* connection() const;
     std::string userRole(int id);
     void setLeadStatus(int id, LeadStatus status);
+    void setTrialStatus(int id, LessonStatus status);
 
   private:
     struct Impl;

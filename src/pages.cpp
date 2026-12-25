@@ -79,10 +79,10 @@ static string beginForm(const string& uid, string id = "", bool upload = false) 
 }
 
 static string controls(const string& uid, const string& role, const Row& a) {
-    string status = a[4];
+    const ApplicationStatus status = applicationStatusFromString(a[4]);
     ostringstream h;
     h << beginForm(uid, a[0]);
-    if (role == "admin" && status == "waiting") {
+    if (userRoleFromString(role) == UserRole::Admin && status == ApplicationStatus::Waiting) {
         h << "<label>Дата<input required type='date' name='day' min='" << dateAfter(0) << "' max='"
           << dateAfter(60) << "' value='" << dateAfter(1) << "'></label>"
           << "<label>Время<select name='hour'>";
@@ -90,21 +90,23 @@ static string controls(const string& uid, const string& role, const Row& a) {
             h << "<option>" << (i < 10 ? "0" : "") << i << ":00</option>";
         h << "</select></label><button name='action' value='schedule'>Назначить</button>";
     }
-    if (role == "admin" && status == "confirmed" && a[11] == "0") {
+    if (userRoleFromString(role) == UserRole::Admin && status == ApplicationStatus::Confirmed &&
+        a[11] == "0") {
         h << "<label>Уже оплачено<select name='count'>";
         for (int n : {1, 4, 8})
             h << "<option value='" << n << "'>" << n << " × " << price(a[3])
               << " ₽ = " << n * price(a[3]) << " ₽</option>";
         h << "</select></label><button name='action' value='pay'>Учесть оплату</button>";
     }
-    if (role == "tutor" && status == "confirmed") {
+    if (userRoleFromString(role) == UserRole::Tutor && status == ApplicationStatus::Confirmed) {
         if (a[11] != "0")
             h << "<button name='action' value='visit'>Был на уроке · списать 1</button>";
         else
             h << "<small>Ожидается оплата</small>";
         h << "<button class='light' name='action' value='miss'>Пропустил</button>";
     }
-    if (role != "tutor" && (status == "waiting" || status == "confirmed"))
+    if (userRoleFromString(role) != UserRole::Tutor &&
+        (status == ApplicationStatus::Waiting || status == ApplicationStatus::Confirmed))
         h << "<button formnovalidate class='light' name='action' value='cancel'>Отменить</button>";
     return h.str() + "</form>";
 }
@@ -145,22 +147,22 @@ static string desk(School& s, const string& uid, const Row& profile) {
     map<string, string> kinds = {
         {"single", "Индивидуально"}, {"oge", "Группа ОГЭ"}, {"ege", "Группа ЕГЭ"}};
     string where = "";
-    if (role == "student")
+    if (userRoleFromString(role) == UserRole::Student)
         where = " WHERE student=?";
-    if (role == "tutor")
+    if (userRoleFromString(role) == UserRole::Tutor)
         where = " WHERE tutor=? AND status IN ('confirmed','visited','missed')";
-    Row args = role == "admin" ? Row{} : Row{uid};
+    Row args = userRoleFromString(role) == UserRole::Admin ? Row{} : Row{uid};
     Rows rows = s.query("SELECT * FROM journal" + where +
                             " ORDER BY CASE status WHEN 'waiting' THEN 0 WHEN 'confirmed' THEN 1 "
                             "ELSE 2 END,day,hour,id DESC",
                         args);
     ostringstream h;
     h << "<h1 class='smallhead'>"
-      << (role == "admin"     ? "Заявки и оплата"
-          : role == "student" ? "Мои занятия"
-                              : "Мои ученики")
+      << (userRoleFromString(role) == UserRole::Admin     ? "Заявки и оплата"
+          : userRoleFromString(role) == UserRole::Student ? "Мои занятия"
+                                                          : "Мои ученики")
       << "</h1>";
-    if (role == "admin")
+    if (userRoleFromString(role) == UserRole::Admin)
         h << addPeople(s, uid);
     if (rows.empty())
         h << "<div class='panel empty'>Здесь пока нет занятий. <a class='link' href='/?u=" << uid
@@ -178,7 +180,7 @@ static string desk(School& s, const string& uid, const Row& profile) {
           << " ₽ за урок</p><p>Остаток занятий <b>" << a[11] << "</b></p></div>"
           << controls(uid, role, a) << "</article>";
     }
-    if (role != "tutor") {
+    if (userRoleFromString(role) != UserRole::Tutor) {
         Rows money =
             s.query("SELECT u.name,t.name,p.kind,p.quantity,p.amount,p.left_count FROM credits p "
                     "JOIN users u ON u.id=p.student JOIN users t ON t.id=p.tutor" +
@@ -747,27 +749,30 @@ static string demoProfiles(School& s) {
     return h.str() + "</div>";
 }
 static string trialCards(School& s, int user, const string& role) {
-    string where = role == "admin" ? "" : role == "tutor" ? " AND t.tutor=?" : " AND t.student=?";
+    string where = userRoleFromString(role) == UserRole::Admin   ? ""
+                   : userRoleFromString(role) == UserRole::Tutor ? " AND t.tutor=?"
+                                                                 : " AND t.student=?";
     Rows trials =
         s.query("SELECT t.id,l.name,c.name,s.title,t.day,t.hour,t.status,l.goal,t.duration_minutes "
                 "FROM trial_lessons t JOIN leads l ON l.id=t.lead JOIN catalog c ON "
                 "c.tutor=t.tutor JOIN subjects s ON s.id=t.subject_id WHERE 1=1" +
                     where + " ORDER BY t.day,t.hour",
-                role == "admin" ? Row{} : Row{to_string(user)});
+                userRoleFromString(role) == UserRole::Admin ? Row{} : Row{to_string(user)});
     ostringstream h;
     if (trials.empty())
         return "<div class='panel empty'><h3>Занятий пока нет</h3><p>После подтверждения "
                "администратором они появятся здесь.</p></div>";
     for (const Row& t : trials) {
         h << "<article class='panel lesson'><div><span class='badge'>Пробное · "
-          << (t[6] == "cancelled"   ? "отменено"
-              : t[6] == "completed" ? "завершено"
-                                    : "назначено")
+          << (lessonStatusFromString(t[6]) == LessonStatus::Cancelled   ? "отменено"
+              : lessonStatusFromString(t[6]) == LessonStatus::Completed ? "завершено"
+                                                                        : "назначено")
           << "</span><h3>" << safe(t[3]) << "</h3><p>Контактное лицо: " << safe(t[1])
           << "</p><p>Преподаватель: " << safe(t[2]) << "</p><p>Цель: " << safe(t[7])
           << "</p></div><div><strong>" << when(t[4], t[5]) << "</strong><p>" << t[8]
           << " минут · время по часам школы</p></div>";
-        if (role == "admin" && t[6] == "scheduled")
+        if (userRoleFromString(role) == UserRole::Admin &&
+            lessonStatusFromString(t[6]) == LessonStatus::Scheduled)
             h << beginForm(to_string(user), t[0])
               << "<button name='action' value='canceltrial' class='light' data-confirm='Отменить "
                  "пробное занятие?'>Отменить пробное</button></form>";
@@ -799,7 +804,8 @@ static string adminLeads(School& s, int user) {
                   ? "Подобрать преподавателя" + (l[5].empty() ? string("") : " · " + safe(l[5]))
                   : safe(l[4]) + " · " + safe(l[5]))
           << "</p><p>" << when(l[6], l[7]) << "</p></div>";
-        if (l[8] == "new" || l[8] == "contacted") {
+        if (leadStatusFromString(l[8]) == LeadStatus::New ||
+            leadStatusFromString(l[8]) == LeadStatus::Contacted) {
             h << "<details class='lead-actions'><summary>Обработать заявку</summary>"
               << beginForm(to_string(user), l[0])
               << "<label>Предмет<select name='subject_id' required><option value=''>Выберите "
@@ -1105,7 +1111,9 @@ static string localTimestamp(const string& epoch) {
     return out;
 }
 static string regularLessons(School& s, int user, const string& role) {
-    string where = role == "admin" ? "" : role == "tutor" ? " AND l.tutor=?" : " AND l.student=?";
+    string where = userRoleFromString(role) == UserRole::Admin   ? ""
+                   : userRoleFromString(role) == UserRole::Tutor ? " AND l.tutor=?"
+                                                                 : " AND l.student=?";
     auto rows = s.query("SELECT "
                         "l.id,u.name,t.name,l.format,l.group_key,l.day,l.hour,l.duration_minutes,l."
                         "status,ifnull(l.cancel_at,''),l.note,EXISTS(SELECT 1 FROM lesson_debits d "
@@ -1115,7 +1123,7 @@ static string regularLessons(School& s, int user, const string& role) {
                             where +
                             " ORDER BY CASE l.status WHEN 'cancel_requested' THEN 0 WHEN "
                             "'scheduled' THEN 1 ELSE 2 END,l.day,l.hour,l.id",
-                        role == "admin" ? Row{} : Row{to_string(user)});
+                        userRoleFromString(role) == UserRole::Admin ? Row{} : Row{to_string(user)});
     ostringstream h;
     if (rows.empty())
         return "<div class='panel empty'><h3>Занятий пока нет</h3><p>Администратор добавит "
@@ -1131,13 +1139,16 @@ static string regularLessons(School& s, int user, const string& role) {
           << "</p><p>Преподаватель: " << safe(l[2]) << "</p>";
         if (!l[9].empty())
             h << "<p>Отмена зафиксирована: " << localTimestamp(l[9]) << "</p>";
-        if (l[8] == "completed" || l[8] == "cancelled")
+        if (lessonStatusFromString(l[8]) == LessonStatus::Completed ||
+            lessonStatusFromString(l[8]) == LessonStatus::Cancelled)
             h << "<p><b>" << (l[11] == "1" ? "Списано 1 занятие" : "Занятие не списано")
               << "</b> · Решение: " << safe(l[12]) << "</p><p>" << safe(l[10]) << "</p>";
         h << "</div><div><strong>" << when(l[5], l[6]) << "</strong><p>" << l[7]
           << " минут</p></div>";
-        if (l[8] == "scheduled" || l[8] == "cancel_requested") {
-            if (role == "admin" || role == "tutor") {
+        if (lessonStatusFromString(l[8]) == LessonStatus::Scheduled ||
+            lessonStatusFromString(l[8]) == LessonStatus::CancelRequested) {
+            if (userRoleFromString(role) == UserRole::Admin ||
+                userRoleFromString(role) == UserRole::Tutor) {
                 h << "<details class='lesson-mark'><summary>Отметить результат и списание</summary>"
                   << beginForm(to_string(user), l[0])
                   << "<label>Результат<select name='result' required><option "
@@ -1154,7 +1165,8 @@ static string regularLessons(School& s, int user, const string& role) {
                      "maxlength='1000' placeholder='Обязательно, если решение отличается от "
                      "правила'></textarea></label><button name='action' "
                      "value='finishlesson'>Сохранить результат</button></form></details>";
-            } else if (l[8] == "scheduled" && lessonTimestamp(l[5], l[6]) > time(nullptr))
+            } else if (lessonStatusFromString(l[8]) == LessonStatus::Scheduled &&
+                       lessonTimestamp(l[5], l[6]) > time(nullptr))
                 h << beginForm(to_string(user), l[0])
                   << "<small>Менее чем за 2 часа занятие списывается. Решение фиксирует "
                      "преподаватель.</small><button class='light' name='action' "
@@ -1166,16 +1178,16 @@ static string regularLessons(School& s, int user, const string& role) {
     return h.str();
 }
 static string packageCards(School& s, int user, const string& role) {
-    string where = role == "admin"   ? ""
-                   : role == "tutor" ? " WHERE b.tutor=?"
-                                     : " WHERE b.student=?";
+    string where = userRoleFromString(role) == UserRole::Admin   ? ""
+                   : userRoleFromString(role) == UserRole::Tutor ? " WHERE b.tutor=?"
+                                                                 : " WHERE b.student=?";
     auto rows =
         s.query("SELECT "
                 "b.id,u.name,t.name,b.format,b.quantity,b.discount,b.base_rub,b.amount_kopecks,b."
                 "remaining,s.title FROM subscription_balances b JOIN users u ON u.id=b.student "
                 "JOIN users t ON t.id=b.tutor JOIN subjects s ON s.id=b.subject_id" +
                     where + " ORDER BY b.id DESC",
-                role == "admin" ? Row{} : Row{to_string(user)});
+                userRoleFromString(role) == UserRole::Admin ? Row{} : Row{to_string(user)});
     ostringstream h;
     if (rows.empty())
         return "<div class='panel empty'><h3>Абонементов пока нет</h3><p>После учёта оплаты "
@@ -1216,17 +1228,17 @@ static string workspace(School& s, int user, Form& f, const Row& profile) {
     string role = profile[0], tab = f["tab"];
     ostringstream h;
     h << "<div class='workspace-heading'><span class='eyebrow'>"
-      << (role == "admin"   ? "УПРАВЛЕНИЕ ШКОЛОЙ"
-          : role == "tutor" ? "КАБИНЕТ ПРЕПОДАВАТЕЛЯ"
-                            : "ЛИЧНЫЙ КАБИНЕТ")
+      << (userRoleFromString(role) == UserRole::Admin   ? "УПРАВЛЕНИЕ ШКОЛОЙ"
+          : userRoleFromString(role) == UserRole::Tutor ? "КАБИНЕТ ПРЕПОДАВАТЕЛЯ"
+                                                        : "ЛИЧНЫЙ КАБИНЕТ")
       << "</span><h1>" << safe(profile[1])
       << "</h1></div><div class='workspace'><aside class='workspace-nav'>";
     auto nav = [&](const string& key, const string& label) {
         h << "<a class='" << (tab == key ? "selected" : "") << "' href='"
           << url("desk", user, "&amp;tab=" + key) << "'>" << label << "</a>";
     };
-    nav("", role == "admin" ? "Входящие заявки" : "Моё расписание");
-    if (role == "admin") {
+    nav("", userRoleFromString(role) == UserRole::Admin ? "Входящие заявки" : "Моё расписание");
+    if (userRoleFromString(role) == UserRole::Admin) {
         nav("subjects", "Предметы");
         nav("people", "Преподаватели и ученики");
         nav("regular", "Расписание");
@@ -1234,7 +1246,7 @@ static string workspace(School& s, int user, Form& f, const Row& profile) {
         nav("weekly", "Итоги недели");
     }
     nav("packages", "Абонементы");
-    if (role == "tutor") {
+    if (userRoleFromString(role) == UserRole::Tutor) {
         nav("availability", "Свободные часы");
         nav("profile", "Моя анкета");
         nav("pupils", "Мои ученики");
@@ -1248,24 +1260,24 @@ static string workspace(School& s, int user, Form& f, const Row& profile) {
          "class='workspace-content'>";
     if (tab == "legacy" && f["_demo"] == "1")
         h << desk(s, to_string(user), profile);
-    else if (role == "admin" && tab == "weekly")
+    else if (userRoleFromString(role) == UserRole::Admin && tab == "weekly")
         h << weeklyPage(s, f, user);
     else if (tab == "packages") {
-        if (role == "admin")
+        if (userRoleFromString(role) == UserRole::Admin)
             h << teachingForms(s, user);
         h << "<h2 class='history'>Абонементы</h2>" << packageCards(s, user, role);
-    } else if (role == "admin" && tab == "regular")
+    } else if (userRoleFromString(role) == UserRole::Admin && tab == "regular")
         h << teachingForms(s, user) << "<h2 class='history'>Расписание</h2>"
           << regularLessons(s, user, role);
-    else if (role == "admin" && tab == "subjects")
+    else if (userRoleFromString(role) == UserRole::Admin && tab == "subjects")
         h << adminSubjects(s, user);
-    else if (role == "admin" && tab == "people")
+    else if (userRoleFromString(role) == UserRole::Admin && tab == "people")
         h << adminPeople(s, user);
-    else if (role == "admin" && tab == "trials")
+    else if (userRoleFromString(role) == UserRole::Admin && tab == "trials")
         h << "<h2 class='history'>Пробные занятия</h2>" << trialCards(s, user, role);
-    else if (role == "admin")
+    else if (userRoleFromString(role) == UserRole::Admin)
         h << "<h2 class='history'>Входящие заявки</h2>" << adminLeads(s, user);
-    else if (role == "tutor" && tab == "pupils") {
+    else if (userRoleFromString(role) == UserRole::Tutor && tab == "pupils") {
         h << "<section class='panel'><h2>Мои ученики</h2>";
         auto pupils = s.query("SELECT u.name FROM student_tutor_links l JOIN users u ON "
                               "u.id=l.student WHERE l.tutor=? ORDER BY u.name",
@@ -1275,7 +1287,7 @@ static string workspace(School& s, int user, Form& f, const Row& profile) {
         for (const Row& pupil : pupils)
             h << "<p>" << safe(pupil[0]) << "</p>";
         h << "</section>";
-    } else if (role == "tutor" && tab == "profile") {
+    } else if (userRoleFromString(role) == UserRole::Tutor && tab == "profile") {
         Row info = s.one("SELECT u.name,t.years,t.about FROM users u JOIN tutor_subjects t ON "
                          "t.tutor=u.id WHERE u.id=?",
                          {to_string(user)});
@@ -1293,7 +1305,7 @@ static string workspace(School& s, int user, Form& f, const Row& profile) {
           << "</textarea></label><label>Фотография<input type='file' name='photo' "
              "accept='image/png,image/jpeg'></label><button name='action' "
              "value='editownprofile'>Сохранить анкету</button></form></section>";
-    } else if (role == "tutor" && tab == "availability")
+    } else if (userRoleFromString(role) == UserRole::Tutor && tab == "availability")
         h << tutorAvailability(s, user, f);
     else
         h << "<h2 class='history'>Мои занятия</h2>" << regularLessons(s, user, role)

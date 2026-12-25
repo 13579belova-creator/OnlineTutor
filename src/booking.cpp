@@ -364,7 +364,7 @@ bool School::processBooking(int user, Form& f, UserRole role) {
         Row t = one("SELECT lead,status FROM trial_lessons WHERE id=?", {id});
         if (lessonStatusFromString(t[1]) != LessonStatus::Scheduled)
             throw Problem{409, "Это занятие уже закрыто."};
-        query("UPDATE trial_lessons SET status='cancelled' WHERE id=?", {id});
+        orm->setTrialStatus(integer(id), LessonStatus::Cancelled);
         orm->setLeadStatus(integer(t[0]), LeadStatus::Rejected);
         return true;
     }
