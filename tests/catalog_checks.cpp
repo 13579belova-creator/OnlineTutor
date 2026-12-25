@@ -34,6 +34,15 @@ int runCatalogTests() {
                           {"years", "1"}},
                          403),
               "Роль " + to_string(user) + " не управляет каталогом прямым вызовом сервера");
+    const Form link = {{"action", "attachstudent"}, {"student", "101"}, {"tutor", "8"}};
+    check(denied(101, link, 403), "Ученик не может сам привязаться к преподавателю");
+    s.act(200, link);
+    s.act(200, link);
+    check(s.one("SELECT count(*) FROM student_tutor_links WHERE student=101 AND tutor=8")[0] == "1",
+          "Администратор привязывает ученика без дубликатов");
+    s.act(200, {{"action", "detachstudent"}, {"student", "101"}, {"tutor", "8"}});
+    check(s.one("SELECT count(*) FROM student_tutor_links WHERE student=101 AND tutor=8")[0] == "0",
+          "Администратор может отвязать ученика");
     check(s.query("SELECT id FROM subjects WHERE title IN ('Астрономия','ИЗО','Музыка')").empty(),
           "В новой базе нет астрономии, ИЗО и музыки");
     s.act(200, {{"action", "newsubject"}, {"title", "  Логика  "}});

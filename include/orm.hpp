@@ -18,6 +18,8 @@ class Orm {
     std::string userRole(int id);
     void setLeadStatus(int id, LeadStatus status);
     void setTrialStatus(int id, LessonStatus status);
+    void attachStudent(int student, int tutor);
+    void detachStudent(int student, int tutor);
 
   private:
     struct Impl;

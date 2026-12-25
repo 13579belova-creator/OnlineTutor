@@ -25,7 +25,26 @@ int runOrmTests() {
     execute(db, "INSERT INTO leads VALUES(1,'new')");
     execute(db, "CREATE TABLE trial_lessons(id INTEGER PRIMARY KEY, status TEXT NOT NULL)");
     execute(db, "INSERT INTO trial_lessons VALUES(1,'scheduled')");
+    execute(db, "CREATE TABLE student_tutor_links(student INTEGER NOT NULL, tutor INTEGER NOT "
+                "NULL, PRIMARY KEY(student,tutor))");
     check(orm.userRole(1) == "student", "ORM читает объект пользователя");
+    orm.attachStudent(1, 2);
+    orm.attachStudent(1, 2);
+    sqlite3_stmt* link = nullptr;
+    if (sqlite3_prepare_v2(db, "SELECT count(*) FROM student_tutor_links", -1, &link, nullptr) !=
+        SQLITE_OK)
+        throw std::runtime_error("Cannot check student tutor link");
+    const bool insertedOnce = sqlite3_step(link) == SQLITE_ROW && sqlite3_column_int(link, 0) == 1;
+    sqlite3_finalize(link);
+    check(insertedOnce, "ORM не создаёт дубликат связи");
+    orm.detachStudent(1, 2);
+    orm.detachStudent(1, 2);
+    if (sqlite3_prepare_v2(db, "SELECT count(*) FROM student_tutor_links", -1, &link, nullptr) !=
+        SQLITE_OK)
+        throw std::runtime_error("Cannot check student tutor link");
+    const bool removed = sqlite3_step(link) == SQLITE_ROW && sqlite3_column_int(link, 0) == 0;
+    sqlite3_finalize(link);
+    check(removed, "ORM удаляет связь и допускает повторное удаление");
     execute(db, "BEGIN IMMEDIATE");
     execute(db, "UPDATE users SET role='admin' WHERE id=1");
     check(orm.userRole(1) == "admin", "ORM и SQL видят одну транзакцию");

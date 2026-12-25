@@ -20,16 +20,24 @@ struct TrialRecord {
     std::string status;
 };
 
+struct StudentTutorRecord {
+    int student;
+    int tutor;
+};
+
 auto makeUserStorage(const char* filename) {
     using namespace sqlite_orm;
-    return make_storage(filename,
-                        make_table("users", make_column("id", &UserRecord::id, primary_key()),
-                                   make_column("role", &UserRecord::role)),
-                        make_table("leads", make_column("id", &LeadRecord::id, primary_key()),
-                                   make_column("status", &LeadRecord::status)),
-                        make_table("trial_lessons",
-                                   make_column("id", &TrialRecord::id, primary_key()),
-                                   make_column("status", &TrialRecord::status)));
+    return make_storage(
+        filename,
+        make_table("users", make_column("id", &UserRecord::id, primary_key()),
+                   make_column("role", &UserRecord::role)),
+        make_table("leads", make_column("id", &LeadRecord::id, primary_key()),
+                   make_column("status", &LeadRecord::status)),
+        make_table("trial_lessons", make_column("id", &TrialRecord::id, primary_key()),
+                   make_column("status", &TrialRecord::status)),
+        make_table("student_tutor_links", make_column("student", &StudentTutorRecord::student),
+                   make_column("tutor", &StudentTutorRecord::tutor),
+                   primary_key(&StudentTutorRecord::student, &StudentTutorRecord::tutor)));
 }
 
 using UserStorage = decltype(makeUserStorage(""));
@@ -76,4 +84,18 @@ void Orm::setTrialStatus(int id, LessonStatus status) {
     impl->storage.update_all(
         set(c(&TrialRecord::status) = std::string(lessonStatusToString(status))),
         where(c(&TrialRecord::id) == id));
+}
+
+void Orm::attachStudent(int student, int tutor) {
+    using namespace sqlite_orm;
+    auto condition =
+        where(c(&StudentTutorRecord::student) == student && c(&StudentTutorRecord::tutor) == tutor);
+    if (impl->storage.get_all<StudentTutorRecord>(condition).empty())
+        impl->storage.replace(StudentTutorRecord{student, tutor});
+}
+
+void Orm::detachStudent(int student, int tutor) {
+    using namespace sqlite_orm;
+    impl->storage.remove_all<StudentTutorRecord>(where(c(&StudentTutorRecord::student) == student &&
+                                                       c(&StudentTutorRecord::tutor) == tutor));
 }

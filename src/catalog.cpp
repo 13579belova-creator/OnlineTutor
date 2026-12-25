@@ -1,4 +1,5 @@
 #include "school.hpp"
+#include "orm.hpp"
 using namespace std;
 
 namespace {
@@ -155,10 +156,9 @@ bool School::processCatalog(int user, Form& f, UserRole role) {
         one("SELECT tutor FROM tutor_subjects WHERE tutor=?", {tutor});
         if (action == "attachstudent") {
             publicTutor(tutor);
-            query("INSERT OR IGNORE INTO student_tutor_links(student,tutor) VALUES(?,?)",
-                  {student, tutor});
+            orm->attachStudent(integer(student), integer(tutor));
         } else
-            query("DELETE FROM student_tutor_links WHERE student=? AND tutor=?", {student, tutor});
+            orm->detachStudent(integer(student), integer(tutor));
         return true;
     }
     if (action == "editownprofile") {
