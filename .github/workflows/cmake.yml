@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        os: [windows-2022, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -17,6 +17,15 @@ jobs:
         run: cmake -S . -B build
       - name: Build
         run: cmake --build build --config Release --parallel 2
+      - name: Visual Studio solution (Windows 2022)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $msbuild = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\MSBuild.exe' | Select-Object -First 1
+          if (-not $msbuild) { throw 'MSBuild not found' }
+          & $msbuild School.sln /p:Configuration=Release /p:Platform=x64 /m:2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: C++ checks
         run: ctest --test-dir build -C Release --output-on-failure
       - name: HTTP checks (Windows)
