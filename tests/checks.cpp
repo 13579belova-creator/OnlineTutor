@@ -1,4 +1,5 @@
 #include "school.hpp"
+#include "states.hpp"
 #include <iostream>
 #include <stdexcept>
 using namespace std;
@@ -14,6 +15,12 @@ int runTeachingTests();
 int runCatalogTests();
 
 int runTests() {
+    check(leadStatusFromString("new") == LeadStatus::New &&
+          leadStatusFromString("contacted") == LeadStatus::Contacted &&
+          leadStatusFromString("confirmed") == LeadStatus::Confirmed &&
+          leadStatusFromString("rejected") == LeadStatus::Rejected &&
+          leadStatusFromString("invalid") == LeadStatus::Unknown &&
+          leadStatusToString(LeadStatus::Rejected) == "rejected", "Преобразование статусов заявок");
     School s(":memory:");s.query("UPDATE tutor_visibility SET hidden=0");
     auto refused = [&](int user, Form form, int code) {
         try { s.act(user,form); }

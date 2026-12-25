@@ -1,4 +1,5 @@
 #include "school.hpp"
+#include "states.hpp"
 #include <fstream>
 #include <sstream>
 #include <ctime>
@@ -204,9 +205,10 @@ bool School::processBooking(int user, Form& f, const string& role) {
         requireRole("admin");
         string id=to_string(integer(f["id"]));
         Row lead=one("SELECT status,ifnull(tutor,''),ifnull(requested_day,''),ifnull(requested_hour,''),ifnull(subject_id,'') FROM leads WHERE id=?",{id});
-        if(lead[0]!="new" && lead[0]!="contacted") throw Problem{409,"Заявка уже обработана."};
+        const LeadStatus leadStatus = leadStatusFromString(lead[0]);
+        if (leadStatus != LeadStatus::New && leadStatus != LeadStatus::Contacted) throw Problem{409,"Заявка уже обработана."};
         if(action!="confirmlead") {
-            query("UPDATE leads SET status=? WHERE id=?",{action=="contactlead"?"contacted":"rejected",id});
+            query("UPDATE leads SET status=? WHERE id=?",{string(leadStatusToString(action=="contactlead" ? LeadStatus::Contacted : LeadStatus::Rejected)),id});
             return true;
         }
         string tutor=f["tutor"].empty()?lead[1]:to_string(integer(f["tutor"]));

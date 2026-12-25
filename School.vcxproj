@@ -33,7 +33,7 @@
   <ItemDefinitionGroup>
     <ClCompile>
       <LanguageStandard>stdcpp17</LanguageStandard>
-      <AdditionalIncludeDirectories>$(ProjectDir)src;$(ProjectDir)third_party;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;$(ProjectDir)src;$(ProjectDir)third_party;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <AdditionalOptions>/utf-8 /bigobj %(AdditionalOptions)</AdditionalOptions>
       <PreprocessorDefinitions>NOMINMAX;_WIN32_WINNT=0x0A00;_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <WarningLevel>Level3</WarningLevel>
@@ -67,10 +67,11 @@
       <CompileAs>CompileAsC</CompileAs>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
     </ClCompile>
-    <ClInclude Include="src\database.hpp" />
-    <ClInclude Include="src\school.hpp" />
-    <ClInclude Include="src\auth.hpp" />
-    <ClInclude Include="src\pages.hpp" />
+    <ClInclude Include="include\database.hpp" />
+    <ClInclude Include="include\states.hpp" />
+    <ClInclude Include="include\school.hpp" />
+    <ClInclude Include="include\auth.hpp" />
+    <ClInclude Include="include\pages.hpp" />
     <ClInclude Include="third_party\sqlite3.h" />
     <ClInclude Include="third_party\httplib.h" />
     <None Include="web\style.css" />
