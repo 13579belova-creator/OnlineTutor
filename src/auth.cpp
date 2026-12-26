@@ -173,7 +173,7 @@ string Auth::registerAccount(const Form& form) {
     if (!secureEqual(password, field(form, "password_again")))
         throw Problem{400, "Пароли не совпадают."};
     string salt = randomToken(), hash = passwordHash(password, salt);
-    school.query("BEGIN IMMEDIATE");
+    school.script("BEGIN IMMEDIATE");
     try {
         if (school.orm->credentialByPhone(phone).has_value())
             throw Problem{
@@ -188,25 +188,18 @@ string Auth::registerAccount(const Form& form) {
             if (experience < 0 || experience > 80 || about.size() > 4000)
                 throw Problem{400, "Проверьте стаж и описание."};
             years = to_string(experience);
-            school.one("SELECT id FROM subjects WHERE id=? AND NOT EXISTS(SELECT 1 FROM "
-                       "subject_visibility WHERE subject=? AND hidden=1)",
-                       {subject, subject});
+            school.readOne(ReadModel::VisibleSubjectExists, {subject});
         }
         int user = school.orm->createUser(tutor ? UserRole::Tutor : UserRole::Student, name);
         if (tutor) {
-            string uid = to_string(user);
-            school.query("INSERT INTO tutor_subjects(tutor,subject,years,about) VALUES(?,?,?,?)",
-                         {uid, subject, years, about});
-            school.query("INSERT INTO tutor_subject_links(tutor,subject) VALUES(?,?)",
-                         {uid, subject});
-            school.query("INSERT INTO tutor_visibility(tutor,hidden) VALUES(?,1)", {uid});
+            school.orm->createTutorProfile(user, integer(subject), integer(years), about, true);
         }
         school.orm->insertCredential(CredentialData{user, phone, salt, hash, iterations});
         string token = newSession(user);
-        school.query("COMMIT");
+        school.script("COMMIT");
         return token;
     } catch (...) {
-        school.query("ROLLBACK");
+        school.script("ROLLBACK");
         throw;
     }
 }
@@ -248,7 +241,7 @@ void Auth::logout(const string& token) {
 void Auth::createLogin(int user, const string& rawPhone, const string& password) {
     string phone = normalizedPhone(rawPhone);
     checkedPassword(password);
-    school.one("SELECT id FROM users WHERE id=?", {to_string(user)});
+    school.readOne(ReadModel::UserExists, {to_string(user)});
     if (school.orm->credentialExists(user, phone))
         throw Problem{409, "Для этого профиля или телефона вход уже настроен."};
     string salt = randomToken();

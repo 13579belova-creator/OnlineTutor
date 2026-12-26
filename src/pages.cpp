@@ -40,8 +40,7 @@ static string top() {
 }
 
 static string photo(School& s, int id) {
-    auto uploaded =
-        s.query("SELECT mime,data_base64 FROM tutor_photos WHERE tutor=?", {to_string(id)});
+    auto uploaded = s.read(ReadModel::TutorPhoto, {to_string(id)});
     if (!uploaded.empty())
         return "<img class='photo uploaded-photo' src='data:" + safe(uploaded[0][0]) + ";base64," +
                safe(uploaded[0][1]) + "' alt='' loading='lazy'>";
@@ -146,16 +145,8 @@ static string desk(School& s, const string& uid, const Row& profile) {
                                   {"missed", "Пропуск"}};
     map<string, string> kinds = {
         {"single", "Индивидуально"}, {"oge", "Группа ОГЭ"}, {"ege", "Группа ЕГЭ"}};
-    string where = "";
-    if (userRoleFromString(role) == UserRole::Student)
-        where = " WHERE student=?";
-    if (userRoleFromString(role) == UserRole::Tutor)
-        where = " WHERE tutor=? AND status IN ('confirmed','visited','missed')";
     Row args = userRoleFromString(role) == UserRole::Admin ? Row{} : Row{uid};
-    Rows rows = s.query("SELECT * FROM journal" + where +
-                            " ORDER BY CASE status WHEN 'waiting' THEN 0 WHEN 'confirmed' THEN 1 "
-                            "ELSE 2 END,day,hour,id DESC",
-                        args);
+    Rows rows = s.read(ReadModel::Journal, args, userRoleFromString(role));
     ostringstream h;
     h << "<h1 class='smallhead'>"
       << (userRoleFromString(role) == UserRole::Admin     ? "Заявки и оплата"
@@ -181,11 +172,7 @@ static string desk(School& s, const string& uid, const Row& profile) {
           << controls(uid, role, a) << "</article>";
     }
     if (userRoleFromString(role) != UserRole::Tutor) {
-        Rows money =
-            s.query("SELECT u.name,t.name,p.kind,p.quantity,p.amount,p.left_count FROM credits p "
-                    "JOIN users u ON u.id=p.student JOIN users t ON t.id=p.tutor" +
-                        where + " ORDER BY p.id DESC",
-                    args);
+        Rows money = s.read(ReadModel::Credits, args, userRoleFromString(role));
         if (!money.empty())
             h << "<h2 class='history'>История оплат</h2>";
         for (const Row& m : money)
@@ -613,9 +600,7 @@ static string applyPage(School& s, int user, Form& f) {
                         choice = "Поможем выбрать преподавателя и согласовать время.";
     if (!subject.empty()) {
         subject = to_string(integer(subject));
-        choice = s.one("SELECT title FROM subjects WHERE id=? AND NOT EXISTS(SELECT 1 FROM "
-                       "subject_visibility WHERE subject=? AND hidden=1)",
-                       {subject, subject})[0];
+        choice = s.readOne(ReadModel::VisibleSubjectTitle, {subject})[0];
     }
     if (!f["t"].empty()) {
         tutor = to_string(integer(f["t"]));
@@ -625,7 +610,7 @@ static string applyPage(School& s, int user, Form& f) {
     }
     if (!f["slot"].empty()) {
         slot = to_string(integer(f["slot"]));
-        Row r = s.one("SELECT tutor,day,hour FROM availability WHERE id=?", {slot});
+        Row r = s.readOne(ReadModel::Availability, {slot});
         if (r[0] != tutor)
             throw Problem{400, "Время не относится к выбранному преподавателю."};
         choice += " · " + when(r[1], r[2]);
@@ -741,23 +726,16 @@ static string demoProfiles(School& s) {
          "контакты.</p></section><div class='profile-grid'>";
     map<string, string> role = {
         {"admin", "Администратор"}, {"student", "Ученик"}, {"tutor", "Преподаватель"}};
-    for (const Row& r : s.query("SELECT id,name,role FROM users ORDER BY CASE role WHEN 'admin' "
-                                "THEN 0 WHEN 'student' THEN 1 ELSE 2 END,id"))
+    for (const Row& r : s.read(ReadModel::DemoUsers))
         h << "<a class='profile-tile' href='" << url("desk", integer(r[0])) << "'><small>"
           << role[r[2]] << "</small><strong>" << safe(r[1])
           << "</strong><span>Открыть ↗</span></a>";
     return h.str() + "</div>";
 }
 static string trialCards(School& s, int user, const string& role) {
-    string where = userRoleFromString(role) == UserRole::Admin   ? ""
-                   : userRoleFromString(role) == UserRole::Tutor ? " AND t.tutor=?"
-                                                                 : " AND t.student=?";
-    Rows trials =
-        s.query("SELECT t.id,l.name,c.name,s.title,t.day,t.hour,t.status,l.goal,t.duration_minutes "
-                "FROM trial_lessons t JOIN leads l ON l.id=t.lead JOIN catalog c ON "
-                "c.tutor=t.tutor JOIN subjects s ON s.id=t.subject_id WHERE 1=1" +
-                    where + " ORDER BY t.day,t.hour",
-                userRoleFromString(role) == UserRole::Admin ? Row{} : Row{to_string(user)});
+    Rows trials = s.read(ReadModel::TrialCards,
+                         userRoleFromString(role) == UserRole::Admin ? Row{} : Row{to_string(user)},
+                         userRoleFromString(role));
     ostringstream h;
     if (trials.empty())
         return "<div class='panel empty'><h3>Занятий пока нет</h3><p>После подтверждения "
@@ -782,12 +760,7 @@ static string trialCards(School& s, int user, const string& role) {
 }
 static string adminLeads(School& s, int user) {
     ostringstream h;
-    auto leads = s.query(
-        "SELECT "
-        "l.id,l.name,l.phone,l.goal,ifnull(c.name,''),ifnull(s.title,''),ifnull(l.requested_day,'')"
-        ",ifnull(l.requested_hour,''),l.status,ifnull(l.subject_id,'') FROM leads l LEFT JOIN "
-        "catalog c ON c.tutor=l.tutor LEFT JOIN subjects s ON s.id=l.subject_id ORDER BY CASE "
-        "l.status WHEN 'new' THEN 0 WHEN 'contacted' THEN 1 ELSE 2 END,l.id DESC");
+    auto leads = s.read(ReadModel::LeadCards);
     if (leads.empty())
         return "<div class='panel empty'><h2>Всё начинается с заявки</h2><p>Заявки из общей формы "
                "и карточек преподавателей появятся здесь.</p></div>";
@@ -823,9 +796,7 @@ static string adminLeads(School& s, int user) {
                       << safe(t[1]) << " · " << when(a[1], a[2]) << "</option>";
             h << "</select></label><label>Связать с кабинетом ученика<select "
                  "name='student'><option value=''>Пока без кабинета</option>";
-            for (const Row& student :
-                 s.query("SELECT u.id,u.name,ifnull(c.phone,'') FROM users u LEFT JOIN credentials "
-                         "c ON c.user=u.id WHERE role='student' ORDER BY name"))
+            for (const Row& student : s.read(ReadModel::StudentsWithPhoneByName))
                 h << "<option value='" << student[0] << "'>" << "№ " << student[0] << " · "
                   << safe(student[1]) << (student[2].empty() ? "" : " · +" + safe(student[2]))
                   << "</option>";
@@ -848,16 +819,10 @@ static string adminSubjects(School& s, int user) {
       << "<label>Название нового предмета<input name='title' required maxlength='60' "
          "placeholder='Например, биология'></label><button name='action' "
          "value='newsubject'>Добавить предмет</button></form><div class='catalog-management'>";
-    for (const Row& subject :
-         s.query("SELECT s.id,s.title,ifnull(v.hidden,0) FROM subjects s LEFT JOIN "
-                 "subject_visibility v ON v.subject=s.id WHERE NOT EXISTS(SELECT 1 FROM "
-                 "retired_subjects r WHERE r.subject=s.id) ORDER BY ifnull(v.hidden,0),s.title")) {
+    for (const Row& subject : s.read(ReadModel::AdminSubjects)) {
         h << "<article class='panel'><h3>" << safe(subject[1]) << "</h3><p>"
           << (subject[2] == "1" ? "Удалён из каталога" : "На сайте") << "</p>";
-        auto tutors = s.query("SELECT u.name,ifnull(v.hidden,0) FROM tutor_subject_links l JOIN "
-                              "users u ON u.id=l.tutor LEFT JOIN tutor_visibility v ON "
-                              "v.tutor=l.tutor WHERE l.subject=? ORDER BY u.name",
-                              {subject[0]});
+        auto tutors = s.read(ReadModel::AssignedTutors, {subject[0]});
         if (tutors.empty())
             h << "<p>Репетиторов пока нет — можно принимать заявки на подбор.</p>";
         for (const Row& tutor : tutors)
@@ -879,12 +844,7 @@ static string adminSubjects(School& s, int user) {
              "предмет окончательно? История занятий сохранится.'>Удалить "
              "окончательно</button></form>";
         if (subject[2] != "1") {
-            auto candidates = s.query(
-                "SELECT c.tutor,c.name,ifnull(v.hidden,0) FROM catalog c LEFT JOIN "
-                "tutor_visibility v ON v.tutor=c.tutor WHERE NOT EXISTS(SELECT 1 FROM "
-                "retired_tutors r WHERE r.tutor=c.tutor) AND NOT EXISTS(SELECT 1 FROM "
-                "tutor_subject_links l WHERE l.tutor=c.tutor AND l.subject=?) ORDER BY c.name",
-                {subject[0]});
+            auto candidates = s.read(ReadModel::CandidateTutors, {subject[0]});
             if (!candidates.empty()) {
                 h << beginForm(uid)
                   << "<input type='hidden' name='catalog_from' value='subjects'><input "
@@ -908,14 +868,8 @@ static string adminPeople(School& s, int user) {
       << "<h2 class='history'>Преподаватели</h2><p class='section-note'>Можно закрепить несколько "
          "предметов. Удаление скрывает карточку и новые заявки; история и назначенные занятия "
          "сохраняются.</p><div class='people-list'>";
-    for (const Row& t :
-         s.query("SELECT c.tutor,c.name,c.years,c.about,ifnull(v.hidden,0) FROM catalog c LEFT "
-                 "JOIN tutor_visibility v ON v.tutor=c.tutor WHERE NOT EXISTS(SELECT 1 FROM "
-                 "retired_tutors r WHERE r.tutor=c.tutor) ORDER BY ifnull(v.hidden,0),c.tutor")) {
-        auto subjects = s.query("SELECT s.id,s.title,ifnull(v.hidden,0) FROM tutor_subject_links l "
-                                "JOIN subjects s ON s.id=l.subject LEFT JOIN subject_visibility v "
-                                "ON v.subject=s.id WHERE l.tutor=? ORDER BY s.title",
-                                {t[0]});
+    for (const Row& t : s.read(ReadModel::AdminTutors)) {
+        auto subjects = s.read(ReadModel::AssignedSubjects, {t[0]});
         h << "<article class='panel tutor-management'><div class='tutor-admin-portrait'>"
           << photo(s, integer(t[0])) << "</div><h3>" << safe(t[1]) << "</h3><p>Кабинет № " << t[0]
           << " · " << (t[4] == "1" ? "Удалён из каталога" : "Активен")
@@ -930,11 +884,7 @@ static string adminPeople(School& s, int user) {
                  "data-confirm='Открепить предмет? История занятий "
                  "сохранится.'>Открепить</button></form>";
         h << "</div>";
-        auto available = s.query(
-            "SELECT s.id,s.title FROM subjects s WHERE NOT EXISTS(SELECT 1 FROM subject_visibility "
-            "v WHERE v.subject=s.id AND v.hidden=1) AND NOT EXISTS(SELECT 1 FROM "
-            "tutor_subject_links l WHERE l.tutor=? AND l.subject=s.id) ORDER BY s.title",
-            {t[0]});
+        auto available = s.read(ReadModel::AvailableSubjects, {t[0]});
         if (!available.empty()) {
             h << beginForm(uid) << "<input type='hidden' name='tutor' value='" << t[0]
               << "'><label>Ещё один предмет<select name='subject_id' required>";
@@ -964,15 +914,11 @@ static string adminPeople(School& s, int user) {
              "окончательно</button></form></article>";
     }
     h << "</div><h2 class='history'>Кабинеты учеников</h2>";
-    for (const Row& pupil :
-         s.query("SELECT u.id,u.name,ifnull(c.phone,'') FROM users u LEFT JOIN credentials c ON "
-                 "c.user=u.id WHERE u.role='student' ORDER BY u.id")) {
+    for (const Row& pupil : s.read(ReadModel::StudentsWithPhoneById)) {
         h << "<article class='panel'><h3>" << safe(pupil[1]) << "</h3><p>Кабинет № " << pupil[0]
           << " · " << (pupil[2].empty() ? "Телефон для входа не настроен" : "+" + safe(pupil[2]))
           << "</p>";
-        for (const Row& tutor : s.query("SELECT u.id,u.name FROM student_tutor_links l JOIN users "
-                                        "u ON u.id=l.tutor WHERE l.student=? ORDER BY u.name",
-                                        {pupil[0]}))
+        for (const Row& tutor : s.read(ReadModel::StudentTutors, {pupil[0]}))
             h << beginForm(uid) << "<input type='hidden' name='student' value='" << pupil[0]
               << "'><input type='hidden' name='tutor' value='" << tutor[0] << "'><span>"
               << safe(tutor[1])
@@ -1028,9 +974,7 @@ static string tutorAvailability(School& s, int user, Form& f) {
          "name='u' value='"
       << user << "'><label>Месяц<input type='month' name='month' value='" << safe(month)
       << "'></label><button class='light'>Показать</button></form><div class='slot-list'>";
-    auto slots = s.query("SELECT id,day,hour FROM availability WHERE tutor=? AND substr(day,1,7)=? "
-                         "ORDER BY day,hour",
-                         {to_string(user), month});
+    auto slots = s.read(ReadModel::MonthSlots, {to_string(user), month});
     for (const Row& slot : slots) {
         h << "<div class='slot-edit-row'><span>" << when(slot[1], slot[2]) << "</span>";
         if (s.timeBusy(to_string(user), "", slot[1], slot[2], 30))
@@ -1054,7 +998,7 @@ static string formatLabel(const string& format) {
 static string selectPeople(School& s) {
     ostringstream h;
     h << "<label>Ученик<select name='student' required><option value=''>Выберите ученика</option>";
-    for (const Row& r : s.query("SELECT id,name FROM users WHERE role='student' ORDER BY name"))
+    for (const Row& r : s.read(ReadModel::StudentNames))
         h << "<option value='" << r[0] << "'>№ " << r[0] << " · " << safe(r[1]) << "</option>";
     h << "</select></label><label>Предмет<select name='subject_id' required><option "
          "value=''>Выберите предмет</option>";
@@ -1111,19 +1055,9 @@ static string localTimestamp(const string& epoch) {
     return out;
 }
 static string regularLessons(School& s, int user, const string& role) {
-    string where = userRoleFromString(role) == UserRole::Admin   ? ""
-                   : userRoleFromString(role) == UserRole::Tutor ? " AND l.tutor=?"
-                                                                 : " AND l.student=?";
-    auto rows = s.query("SELECT "
-                        "l.id,u.name,t.name,l.format,l.group_key,l.day,l.hour,l.duration_minutes,l."
-                        "status,ifnull(l.cancel_at,''),l.note,EXISTS(SELECT 1 FROM lesson_debits d "
-                        "WHERE d.lesson=l.id),ifnull(m.name,''),s.title FROM lessons l JOIN users "
-                        "u ON u.id=l.student JOIN users t ON t.id=l.tutor LEFT JOIN users m ON "
-                        "m.id=l.marked_by JOIN subjects s ON s.id=l.subject_id WHERE 1=1" +
-                            where +
-                            " ORDER BY CASE l.status WHEN 'cancel_requested' THEN 0 WHEN "
-                            "'scheduled' THEN 1 ELSE 2 END,l.day,l.hour,l.id",
-                        userRoleFromString(role) == UserRole::Admin ? Row{} : Row{to_string(user)});
+    auto rows = s.read(ReadModel::LessonCards,
+                       userRoleFromString(role) == UserRole::Admin ? Row{} : Row{to_string(user)},
+                       userRoleFromString(role));
     ostringstream h;
     if (rows.empty())
         return "<div class='panel empty'><h3>Занятий пока нет</h3><p>Администратор добавит "
@@ -1178,16 +1112,9 @@ static string regularLessons(School& s, int user, const string& role) {
     return h.str();
 }
 static string packageCards(School& s, int user, const string& role) {
-    string where = userRoleFromString(role) == UserRole::Admin   ? ""
-                   : userRoleFromString(role) == UserRole::Tutor ? " WHERE b.tutor=?"
-                                                                 : " WHERE b.student=?";
-    auto rows =
-        s.query("SELECT "
-                "b.id,u.name,t.name,b.format,b.quantity,b.discount,b.base_rub,b.amount_kopecks,b."
-                "remaining,s.title FROM subscription_balances b JOIN users u ON u.id=b.student "
-                "JOIN users t ON t.id=b.tutor JOIN subjects s ON s.id=b.subject_id" +
-                    where + " ORDER BY b.id DESC",
-                userRoleFromString(role) == UserRole::Admin ? Row{} : Row{to_string(user)});
+    auto rows = s.read(ReadModel::PackageCards,
+                       userRoleFromString(role) == UserRole::Admin ? Row{} : Row{to_string(user)},
+                       userRoleFromString(role));
     ostringstream h;
     if (rows.empty())
         return "<div class='panel empty'><h3>Абонементов пока нет</h3><p>После учёта оплаты "
@@ -1279,22 +1206,16 @@ static string workspace(School& s, int user, Form& f, const Row& profile) {
         h << "<h2 class='history'>Входящие заявки</h2>" << adminLeads(s, user);
     else if (userRoleFromString(role) == UserRole::Tutor && tab == "pupils") {
         h << "<section class='panel'><h2>Мои ученики</h2>";
-        auto pupils = s.query("SELECT u.name FROM student_tutor_links l JOIN users u ON "
-                              "u.id=l.student WHERE l.tutor=? ORDER BY u.name",
-                              {to_string(user)});
+        auto pupils = s.read(ReadModel::TutorStudents, {to_string(user)});
         if (pupils.empty())
             h << "<p>Ученики пока не прикреплены.</p>";
         for (const Row& pupil : pupils)
             h << "<p>" << safe(pupil[0]) << "</p>";
         h << "</section>";
     } else if (userRoleFromString(role) == UserRole::Tutor && tab == "profile") {
-        Row info = s.one("SELECT u.name,t.years,t.about FROM users u JOIN tutor_subjects t ON "
-                         "t.tutor=u.id WHERE u.id=?",
-                         {to_string(user)});
+        Row info = s.readOne(ReadModel::TutorProfile, {to_string(user)});
         h << "<section class='panel'><h2>Моя анкета</h2>";
-        if (!s.query("SELECT tutor FROM tutor_visibility WHERE tutor=? AND hidden=1",
-                     {to_string(user)})
-                 .empty())
+        if (!s.read(ReadModel::HiddenTutor, {to_string(user)}).empty())
             h << "<p>Анкета пока не опубликована. Обратитесь к администратору для публикации.</p>";
         h << beginForm(to_string(user), "", true)
           << "<label>Имя<input name='name' required maxlength='60' value='" << safe(info[0])
@@ -1315,8 +1236,7 @@ static string workspace(School& s, int user, Form& f, const Row& profile) {
 string page(School& s, int user, Form f) {
     renderCsrf = f["_csrf"];
     Row profile = user == 0 ? Row{"guest", "Посетитель", ""}
-                            : s.one("SELECT role,name,ifnull(grade,'') FROM users WHERE id=?",
-                                    {to_string(user)});
+                            : s.readOne(ReadModel::UserProfile, {to_string(user)});
     string view = f["view"];
     ostringstream h;
     h << top() << "<header class='site-header'><div class='wrap bar'><a class='brand' href='"

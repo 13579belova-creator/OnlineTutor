@@ -1,6 +1,8 @@
 #pragma once
 
 #include "states.hpp"
+#include "read_model.hpp"
+#include <vector>
 #include <memory>
 #include <optional>
 #include <string>
@@ -23,6 +25,9 @@ class Orm {
     Orm& operator=(const Orm&) = delete;
 
     sqlite3* connection() const;
+    bool hasMigration(int version);
+    std::vector<std::vector<std::string>> read(ReadModel model,
+                                               const std::vector<std::string>& args, UserRole role);
     std::string userRole(int id);
     int createUser(UserRole role, const std::string& name, std::optional<int> grade = std::nullopt);
     void setLeadStatus(int id, LeadStatus status);
@@ -49,6 +54,30 @@ class Orm {
     std::optional<CredentialData> credentialByPhone(const std::string& phone);
     bool credentialExists(int user, const std::string& phone);
     void insertCredential(const CredentialData& credential);
+
+    void createTutorProfile(int tutor, int subject, int years, const std::string& about,
+                            bool hidden);
+    void setTutorHidden(int tutor, bool hidden);
+    void setSubjectHidden(int subject, bool hidden);
+    void retireTutor(int tutor);
+    void retireSubject(int subject);
+    void savePhoto(int tutor, const std::string& mime, const std::string& data);
+    void removePhoto(int tutor);
+    void createTrial(int lead, int tutor, std::optional<int> student, const std::string& day,
+                     const std::string& hour, int subject);
+    void createApplication(int student, int tutor, int grade, const std::string& kind,
+                           const std::string& wish);
+    void setApplicationStatus(int id, ApplicationStatus status, std::optional<int> payment = {});
+    void scheduleApplication(int id, const std::string& day, const std::string& hour);
+    void createPayment(int student, int tutor, const std::string& kind, int quantity, int amount);
+    void createSubscription(const std::string& operation, int creator, int student, int tutor,
+                            const std::string& format, int quantity, int discount, int base,
+                            long long amount, int subject);
+    void createLesson(int student, int tutor, const std::string& format, const std::string& group,
+                      const std::string& day, const std::string& hour, int duration, int subject);
+    void requestCancellation(int id, long long now);
+    void finishLesson(int id, LessonStatus status, std::optional<long long> cancelAt, int markedBy,
+                      long long now, const std::string& note);
 
   private:
     struct Impl;

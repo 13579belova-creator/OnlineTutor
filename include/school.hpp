@@ -1,5 +1,6 @@
 #pragma once
 #include "states.hpp"
+#include "read_model.hpp"
 #include <string>
 #include <memory>
 #include <map>
@@ -45,8 +46,11 @@ class School {
     ~School();
     School(const School&) = delete;
     School& operator=(const School&) = delete;
-    Rows query(const std::string& sql, const Row& args = {});
-    Row one(const std::string& sql, const Row& args = {});
+    Rows read(ReadModel model, const Row& args = {}, UserRole role = UserRole::Guest);
+    Row readOne(ReadModel model, const Row& args = {}, UserRole role = UserRole::Guest);
+    // Direct SQL is intentionally available only to the test harness.
+    Rows queryForTests(const std::string& sql, const Row& args = {});
+    Row oneForTests(const std::string& sql, const Row& args = {});
     void act(int user, Form form);
     Rows freeSlots(const std::string& tutor, const std::string& month = "");
     bool timeBusy(const std::string& tutor, const std::string& student, const std::string& day,

@@ -75,7 +75,7 @@ int main(int argc, char* argv[]) {
         Auth auth(school);
         if (argc == 3 && string(argv[1]) == "--create-login") {
             int user = integer(argv[2]);
-            school.one("SELECT id FROM users WHERE id=?", {to_string(user)});
+            school.readOne(ReadModel::UserExists, {to_string(user)});
             string phone;
             cout << "Телефон для входа: ";
             getline(cin, phone);

@@ -17,7 +17,7 @@ static void check(bool passed, const string& title) {
 }
 int runBookingTests() {
     School s(":memory:");
-    s.query("UPDATE tutor_visibility SET hidden=0");
+    s.queryForTests("UPDATE tutor_visibility SET hidden=0");
     auto refused = [&](int user, Form form, int code) {
         try {
             s.act(user, form);
@@ -36,12 +36,12 @@ int runBookingTests() {
                  {"tutor", "8"},
                  {"slot", slot}};
     s.act(0, lead);
-    check(s.one("SELECT name,phone,goal,tutor,requested_day,requested_hour FROM leads") ==
+    check(s.oneForTests("SELECT name,phone,goal,tutor,requested_day,requested_hour FROM leads") ==
               Row{"Тестовый родитель", "79000000001", "Биология: подготовка к экзамену", "8", day,
                   "20:00"},
           "Публичная заявка связывает контакт, цель, преподавателя и час");
     s.act(0, lead);
-    check(s.one("SELECT count(*) FROM leads")[0] == "1",
+    check(s.oneForTests("SELECT count(*) FROM leads")[0] == "1",
           "Точная повторная отправка не создаёт дубликат");
     check(s.freeSlots("8").size() == 1, "Заявка сама по себе не бронирует время");
     Form invalid = lead;
@@ -65,37 +65,39 @@ int runBookingTests() {
     Form confirm = {{"action", "confirmlead"}, {"id", "1"}, {"slot", slot}, {"student", "101"}};
     check(refused(8, confirm, 403), "Подтвердить заявку может только администратор");
     s.act(200, confirm);
-    check(s.one("SELECT lead,tutor,student,day,hour FROM trial_lessons") ==
+    check(s.oneForTests("SELECT lead,tutor,student,day,hour FROM trial_lessons") ==
                   Row{"1", "8", "101", day, "20:00"} &&
               s.freeSlots("8").empty(),
           "Подтверждённое пробное связано с учеником и закрывает час");
     confirm["id"] = "2";
-    check(refused(200, confirm, 409) && s.one("SELECT count(*) FROM trial_lessons")[0] == "1" &&
-              s.one("SELECT status FROM leads WHERE id=2")[0] == "new",
+    check(refused(200, confirm, 409) &&
+              s.oneForTests("SELECT count(*) FROM trial_lessons")[0] == "1" &&
+              s.oneForTests("SELECT status FROM leads WHERE id=2")[0] == "new",
           "Второе подтверждение того же часа отклонено без частичной записи");
     check(refused(0, lead, 409), "Устаревшая форма не принимает заявку на занятый час");
     check(refused(8, {{"action", "removeslot"}, {"id", slot}}, 409),
           "Нельзя удалить час назначенного занятия");
     s.act(200, {{"action", "hidetutor"}, {"tutor", "8"}});
-    check(refused(0, lead, 404) && s.one("SELECT count(*) FROM trial_lessons")[0] == "1",
+    check(refused(0, lead, 404) && s.oneForTests("SELECT count(*) FROM trial_lessons")[0] == "1",
           "Удаление из каталога сохраняет историю и закрывает новые заявки");
     s.act(200, {{"action", "restoretutor"}, {"tutor", "8"}});
     s.act(200, {{"action", "canceltrial"}, {"id", "1"}});
     check(s.freeSlots("8").size() == 1, "Отмена пробного освобождает опубликованный час");
     s.act(8, {{"action", "removeslot"}, {"id", slot}});
-    check(s.one("SELECT requested_day,requested_hour,ifnull(slot,'') FROM leads WHERE id=1") ==
+    check(s.oneForTests(
+              "SELECT requested_day,requested_hour,ifnull(slot,'') FROM leads WHERE id=1") ==
               Row{day, "20:00", ""},
           "Удаление свободного часа сохраняет пожелание в старой заявке");
     s.act(0, {{"action", "inquire"},
               {"name", "Без выбора"},
               {"phone", "79000000003"},
               {"goal", "Нужен подбор преподавателя"}});
-    string general = s.one("SELECT max(id) FROM leads")[0];
+    string general = s.oneForTests("SELECT max(id) FROM leads")[0];
     s.act(1, {{"action", "addslot"}, {"day", day}, {"hour", "19:00"}});
     string mathSlot = s.freeSlots("1")[0][0];
     s.act(200, {{"action", "confirmlead"}, {"id", general}, {"slot", mathSlot}});
-    check(s.one("SELECT tutor,ifnull(student,'') FROM trial_lessons WHERE lead=?", {general}) ==
-              Row{"1", ""},
+    check(s.oneForTests("SELECT tutor,ifnull(student,'') FROM trial_lessons WHERE lead=?",
+                        {general}) == Row{"1", ""},
           "Администратор подбирает преподавателя по общей заявке без фиктивного аккаунта");
     s.act(2, {{"action", "addslot"}, {"day", day}, {"hour", "19:00"}});
     s.act(0, {{"action", "inquire"},
@@ -103,8 +105,8 @@ int runBookingTests() {
               {"phone", "79000000004"},
               {"goal", "Физика"},
               {"tutor", "2"}});
-    string next = s.one("SELECT max(id) FROM leads")[0];
-    s.query("UPDATE trial_lessons SET student=101 WHERE lead=?", {general});
+    string next = s.oneForTests("SELECT max(id) FROM leads")[0];
+    s.queryForTests("UPDATE trial_lessons SET student=101 WHERE lead=?", {general});
     check(refused(200,
                   {{"action", "confirmlead"},
                    {"id", next},
@@ -122,7 +124,8 @@ int runBookingTests() {
               {"w5", "1"},
               {"w6", "1"},
               {"h10", "1"}});
-    string count = s.one("SELECT count(*) FROM availability WHERE tutor=1 AND hour='10:00'")[0];
+    string count =
+        s.oneForTests("SELECT count(*) FROM availability WHERE tutor=1 AND hour='10:00'")[0];
     s.act(1, {{"action", "monthslots"},
               {"month", day.substr(0, 7)},
               {"w0", "1"},
@@ -134,7 +137,8 @@ int runBookingTests() {
               {"w6", "1"},
               {"h10", "1"}});
     check(integer(count) > 0 &&
-              s.one("SELECT count(*) FROM availability WHERE tutor=1 AND hour='10:00'")[0] == count,
+              s.oneForTests(
+                  "SELECT count(*) FROM availability WHERE tutor=1 AND hour='10:00'")[0] == count,
           "Публикация часов на месяц повторяется без дубликатов");
     check(refused(1, {{"action", "monthslots"}, {"month", day.substr(0, 7)}}, 400),
           "Пустой шаблон месяца отклонён");
@@ -144,16 +148,16 @@ int runBookingTests() {
           "Граница рабочего времени проверяется на сервере");
     s.act(200, {{"action", "hidetutor"}, {"tutor", "2"}});
     s.act(1, {{"action", "addslot"}, {"day", day}, {"hour", "18:00"}});
-    string replacement =
-        s.one("SELECT id FROM availability WHERE tutor=1 AND day=? AND hour='18:00'", {day})[0];
+    string replacement = s.oneForTests(
+        "SELECT id FROM availability WHERE tutor=1 AND day=? AND hour='18:00'", {day})[0];
     s.act(200,
           {{"action", "confirmlead"}, {"id", next}, {"slot", replacement}, {"subject_id", "1"}});
-    check(s.one("SELECT tutor FROM trial_lessons WHERE lead=?", {next})[0] == "1",
+    check(s.oneForTests("SELECT tutor FROM trial_lessons WHERE lead=?", {next})[0] == "1",
           "Заявку удалённого преподавателя можно переназначить другому");
 
     {
         School half(":memory:");
-        half.query("UPDATE tutor_visibility SET hidden=0");
+        half.queryForTests("UPDATE tutor_visibility SET hidden=0");
         half.act(8, {{"action", "addslot"}, {"day", day}, {"hour", "20:00"}});
         half.act(8, {{"action", "addslot"}, {"day", day}, {"hour", "20:30"}});
         string firstSlot = half.freeSlots("8")[0][0];
@@ -166,8 +170,8 @@ int runBookingTests() {
                      {"slot", firstSlot}});
         half.act(200,
                  {{"action", "confirmlead"}, {"id", "1"}, {"slot", firstSlot}, {"student", "101"}});
-        check(half.one("SELECT duration_minutes FROM trial_lessons")[0] == "30" &&
-                  half.one("SELECT count(*) FROM payments")[0] == "0",
+        check(half.oneForTests("SELECT duration_minutes FROM trial_lessons")[0] == "30" &&
+                  half.oneForTests("SELECT count(*) FROM payments")[0] == "0",
               "Новое пробное длится 30 минут и не требует платежа");
         check(half.freeSlots("8").size() == 1 && half.freeSlots("8")[0][2] == "20:30",
               "Граница: после пробного 20:00–20:30 следующий получас свободен");
@@ -179,7 +183,7 @@ int runBookingTests() {
                      {"slot", adjacent}});
         half.act(200,
                  {{"action", "confirmlead"}, {"id", "2"}, {"slot", adjacent}, {"student", "101"}});
-        check(half.one("SELECT count(*) FROM trial_lessons")[0] == "2",
+        check(half.oneForTests("SELECT count(*) FROM trial_lessons")[0] == "2",
               "Два соседних пробных одного ученика допускаются без пересечения");
         half.act(101, {{"action", "apply"},
                        {"tutor", "8"},
@@ -225,7 +229,7 @@ int runBookingTests() {
     string file = (temp.path / "test.db").u8string();
     {
         School first(file.c_str()), second(file.c_str());
-        first.query("UPDATE tutor_visibility SET hidden=0");
+        first.queryForTests("UPDATE tutor_visibility SET hidden=0");
         first.act(8, {{"action", "addslot"}, {"day", day}, {"hour", "20:00"}});
         string chosen = first.freeSlots("8")[0][0];
         first.act(0, {{"action", "inquire"},
@@ -258,14 +262,14 @@ int runBookingTests() {
         b.join();
         check(
             success == 1 && conflict == 1 && unexpected == 0 &&
-                first.one("SELECT count(*) FROM trial_lessons")[0] == "1",
+                first.oneForTests("SELECT count(*) FROM trial_lessons")[0] == "1",
             "Два параллельных подтверждения через разные соединения сохраняют ровно одно занятие");
         first.act(200, {{"action", "hidetutor"}, {"tutor", "8"}});
     }
     {
         School reopened(file.c_str());
-        check(reopened.one("SELECT hidden FROM tutor_visibility WHERE tutor=8")[0] == "1" &&
-                  reopened.one("SELECT count(*) FROM trial_lessons")[0] == "1",
+        check(reopened.oneForTests("SELECT hidden FROM tutor_visibility WHERE tutor=8")[0] == "1" &&
+                  reopened.oneForTests("SELECT count(*) FROM trial_lessons")[0] == "1",
               "Повторная инициализация сохраняет удаление преподавателя и историю пробного");
     }
     {
@@ -301,15 +305,16 @@ int runBookingTests() {
         }
         sqlite3_close(db);
         School migrated(legacyFile.c_str());
-        migrated.query("UPDATE tutor_visibility SET hidden=0");
-        check(migrated.one("SELECT duration_minutes FROM trial_lessons")[0] == "60" &&
-                  migrated.one("SELECT count(*) FROM schema_versions")[0] == "6",
+        migrated.queryForTests("UPDATE tutor_visibility SET hidden=0");
+        check(migrated.oneForTests("SELECT duration_minutes FROM trial_lessons")[0] == "60" &&
+                  migrated.oneForTests("SELECT count(*) FROM schema_versions")[0] == "7",
               "Миграции сохраняют прежнюю длительность уже созданного пробного");
         check(
-            migrated.one(
+            migrated.oneForTests(
                 "SELECT count(*) FROM subject_visibility WHERE subject IN (13,14,15) AND hidden=1")
                         [0] == "3" &&
-                migrated.one("SELECT count(*) FROM tutor_subjects WHERE tutor=14")[0] == "1",
+                migrated.oneForTests("SELECT count(*) FROM tutor_subjects WHERE tutor=14")[0] ==
+                    "1",
             "Миграция скрывает три лишних предмета старой базы без удаления записей");
         migrated.act(8, {{"action", "addslot"}, {"day", day}, {"hour", "20:30"}});
         check(migrated.freeSlots("8").empty(),

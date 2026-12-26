@@ -66,7 +66,7 @@ void School::migrateBooking() {
     // Check under the write lock so simultaneous startups cannot apply ALTER twice.
     script("BEGIN IMMEDIATE");
     try {
-        if (query("SELECT version FROM schema_versions WHERE version=2").empty()) {
+        if (!orm->hasMigration(2)) {
             ifstream migration("data/002-trial-duration.sql");
             if (!migration)
                 throw runtime_error("Missing data/002-trial-duration.sql");
@@ -74,7 +74,7 @@ void School::migrateBooking() {
             change << migration.rdbuf();
             script(change.str());
         }
-        if (query("SELECT version FROM schema_versions WHERE version=3").empty()) {
+        if (!orm->hasMigration(3)) {
             ifstream migration("data/003-accounts.sql");
             if (!migration)
                 throw runtime_error("Missing data/003-accounts.sql");
@@ -82,7 +82,7 @@ void School::migrateBooking() {
             change << migration.rdbuf();
             script(change.str());
         }
-        if (query("SELECT version FROM schema_versions WHERE version=4").empty()) {
+        if (!orm->hasMigration(4)) {
             ifstream migration("data/004-teaching.sql");
             if (!migration)
                 throw runtime_error("Missing data/004-teaching.sql");
@@ -90,7 +90,7 @@ void School::migrateBooking() {
             change << migration.rdbuf();
             script(change.str());
         }
-        if (query("SELECT version FROM schema_versions WHERE version=5").empty()) {
+        if (!orm->hasMigration(5)) {
             ifstream migration("data/005-catalog.sql");
             if (!migration)
                 throw runtime_error("Missing data/005-catalog.sql");
@@ -98,7 +98,7 @@ void School::migrateBooking() {
             change << migration.rdbuf();
             script(change.str());
         }
-        if (query("SELECT version FROM schema_versions WHERE version=6").empty()) {
+        if (!orm->hasMigration(6)) {
             ifstream migration("data/006-tutor-photos.sql");
             if (!migration)
                 throw runtime_error("Missing data/006-tutor-photos.sql");
@@ -106,13 +106,14 @@ void School::migrateBooking() {
             change << migration.rdbuf();
             script(change.str());
         }
-        script("CREATE TABLE IF NOT EXISTS student_tutor_links(student INTEGER NOT NULL REFERENCES "
-               "users(id), tutor INTEGER NOT NULL REFERENCES tutor_subjects(tutor), PRIMARY "
-               "KEY(student,tutor))");
-        script("CREATE TABLE IF NOT EXISTS retired_tutors(tutor INTEGER PRIMARY KEY REFERENCES "
-               "tutor_subjects(tutor))");
-        script("CREATE TABLE IF NOT EXISTS retired_subjects(subject INTEGER PRIMARY KEY REFERENCES "
-               "subjects(id))");
+        if (!orm->hasMigration(7)) {
+            ifstream migration("data/007-orm-read-models.sql");
+            if (!migration)
+                throw runtime_error("Missing data/007-orm-read-models.sql");
+            ostringstream change;
+            change << migration.rdbuf();
+            script(change.str());
+        }
         script("COMMIT");
     } catch (...) {
         script("ROLLBACK");
@@ -126,19 +127,13 @@ bool School::timeBusy(const string& tutor, const string& student, const string& 
         return integer(value.substr(0, 2)) * 60 + integer(value.substr(3, 2));
     };
     int start = minutes(hour);
-    Rows booked = query("SELECT hour,duration_minutes FROM trial_lessons WHERE day=? AND "
-                        "status<>'cancelled' AND (tutor=? OR (?<>'' AND student=?))",
-                        {day, tutor, student, student});
+    Rows booked = read(ReadModel::BusyTrials, {day, tutor, student});
     if (!skipLegacy) {
-        Rows regular = query("SELECT hour,60 FROM applications WHERE day=? AND status<>'cancelled' "
-                             "AND (tutor=? OR (?<>'' AND student=?))",
-                             {day, tutor, student, student});
+        Rows regular = read(ReadModel::BusyApplications, {day, tutor, student});
         booked.insert(booked.end(), regular.begin(), regular.end());
     }
     if (!skipRegular) {
-        Rows regular = query("SELECT hour,duration_minutes FROM lessons WHERE day=? AND "
-                             "status<>'cancelled' AND (tutor=? OR (?<>'' AND student=?))",
-                             {day, tutor, student, student});
+        Rows regular = read(ReadModel::BusyLessons, {day, tutor, student});
         booked.insert(booked.end(), regular.begin(), regular.end());
     }
     for (const Row& row : booked) {
@@ -150,30 +145,7 @@ bool School::timeBusy(const string& tutor, const string& student, const string& 
 }
 
 Rows School::freeSlots(const string& tutor, const string& month) {
-    string a = "(cast(substr(a.hour,1,2) AS INTEGER)*60+cast(substr(a.hour,4,2) AS INTEGER))";
-    string p = "(cast(substr(p.hour,1,2) AS INTEGER)*60+cast(substr(p.hour,4,2) AS INTEGER))";
-    string t = "(cast(substr(t.hour,1,2) AS INTEGER)*60+cast(substr(t.hour,4,2) AS INTEGER))";
-    string l = "(cast(substr(l.hour,1,2) AS INTEGER)*60+cast(substr(l.hour,4,2) AS INTEGER))";
-    return query(
-        "SELECT a.id,a.day,a.hour FROM availability a "
-        "WHERE a.tutor=? AND substr(a.day,1,7) LIKE ? AND a.day||' '||a.hour>? "
-        "AND NOT EXISTS(SELECT 1 FROM tutor_visibility v WHERE v.tutor=a.tutor AND v.hidden=1) "
-        "AND EXISTS(SELECT 1 FROM tutor_subject_links l WHERE l.tutor=a.tutor AND NOT "
-        "EXISTS(SELECT 1 FROM subject_visibility sv WHERE sv.subject=l.subject AND sv.hidden=1)) "
-        "AND NOT EXISTS(SELECT 1 FROM applications p WHERE p.tutor=a.tutor AND p.day=a.day AND "
-        "p.status<>'cancelled' AND " +
-            a + "<" + p + "+60 AND " + p + "<" + a +
-            "+30) "
-            "AND NOT EXISTS(SELECT 1 FROM trial_lessons t WHERE t.tutor=a.tutor AND t.day=a.day "
-            "AND t.status<>'cancelled' AND " +
-            a + "<" + t + "+t.duration_minutes AND " + t + "<" + a +
-            "+30) "
-            "AND NOT EXISTS(SELECT 1 FROM lessons l WHERE l.tutor=a.tutor AND l.day=a.day AND "
-            "l.status<>'cancelled' AND " +
-            a + "<" + l + "+l.duration_minutes AND " + l + "<" + a +
-            "+30) "
-            "ORDER BY a.day,a.hour",
-        {tutor, month.empty() ? "%" : month, localNow()});
+    return read(ReadModel::FreeSlots, {tutor, month.empty() ? "%" : month, localNow()});
 }
 
 bool School::processBooking(int user, Form& f, UserRole role) {
@@ -193,9 +165,7 @@ bool School::processBooking(int user, Form& f, UserRole role) {
         string tutor, slot, day, hour, subject;
         if (!f["subject_id"].empty()) {
             subject = to_string(integer(f["subject_id"]));
-            one("SELECT id FROM subjects WHERE id=? AND NOT EXISTS(SELECT 1 FROM "
-                "subject_visibility WHERE subject=? AND hidden=1)",
-                {subject, subject});
+            readOne(ReadModel::VisibleSubjectExists, {subject});
         }
         if (!f["tutor"].empty()) {
             tutor = to_string(integer(f["tutor"]));
@@ -204,7 +174,7 @@ bool School::processBooking(int user, Form& f, UserRole role) {
         }
         if (!f["slot"].empty()) {
             slot = to_string(integer(f["slot"]));
-            Row requested = one("SELECT tutor,day,hour FROM availability WHERE id=?", {slot});
+            Row requested = readOne(ReadModel::Availability, {slot});
             if (tutor.empty() || tutor != requested[0])
                 throw Problem{400, "Выбранное время не относится к этому преподавателю."};
             bool found = false;
@@ -217,11 +187,7 @@ bool School::processBooking(int user, Form& f, UserRole role) {
             hour = requested[2];
         }
         // An identical retry is harmless. A phone number alone is not a student's identity.
-        if (!query("SELECT id FROM leads WHERE name=? AND phone=? AND goal=? AND ifnull(cast(tutor "
-                   "AS TEXT),'')=? AND ifnull(requested_day,'')=? AND ifnull(requested_hour,'')=? "
-                   "AND ifnull(cast(subject_id AS TEXT),'')=? AND status IN ('new','contacted')",
-                   {name, phone, goal, tutor, day, hour, subject})
-                 .empty())
+        if (!read(ReadModel::DuplicateLead, {name, phone, goal, tutor, day, hour, subject}).empty())
             return true;
         orm->createLead(name, phone, goal, tutor, slot, day, hour, subject);
         return true;
@@ -229,17 +195,13 @@ bool School::processBooking(int user, Form& f, UserRole role) {
     if (action == "hidetutor" || action == "restoretutor") {
         requireRole(UserRole::Admin);
         string tutor = to_string(integer(f["tutor"]));
-        one("SELECT tutor FROM catalog WHERE tutor=? AND NOT EXISTS(SELECT 1 FROM retired_tutors "
-            "WHERE tutor=?)",
-            {tutor, tutor});
-        query("INSERT INTO tutor_visibility(tutor,hidden) VALUES(?,?) ON CONFLICT(tutor) DO UPDATE "
-              "SET hidden=excluded.hidden",
-              {tutor, action == "hidetutor" ? "1" : "0"});
+        readOne(ReadModel::ActiveTutorExists, {tutor});
+        orm->setTutorHidden(integer(tutor), action == "hidetutor");
         return true;
     }
     if (action == "addslot" || action == "monthslots") {
         requireRole(UserRole::Tutor);
-        one("SELECT tutor FROM tutor_subjects WHERE tutor=?", {uid});
+        readOne(ReadModel::TutorExists, {uid});
         if (action == "addslot") {
             checkedDay(f["day"]);
             checkedHour(f["hour"]);
@@ -291,7 +253,7 @@ bool School::processBooking(int user, Form& f, UserRole role) {
     if (action == "removeslot") {
         requireRole(UserRole::Tutor);
         string id = to_string(integer(f["id"]));
-        Row a = one("SELECT tutor,day,hour FROM availability WHERE id=?", {id});
+        Row a = readOne(ReadModel::Availability, {id});
         if (a[0] != uid)
             throw Problem{403, "Нельзя менять чужие свободные часы."};
         if (timeBusy(a[0], "", a[1], a[2], 30))
@@ -303,10 +265,7 @@ bool School::processBooking(int user, Form& f, UserRole role) {
     if (action == "contactlead" || action == "rejectlead" || action == "confirmlead") {
         requireRole(UserRole::Admin);
         string id = to_string(integer(f["id"]));
-        Row lead = one("SELECT "
-                       "status,ifnull(tutor,''),ifnull(requested_day,''),ifnull(requested_hour,''),"
-                       "ifnull(subject_id,'') FROM leads WHERE id=?",
-                       {id});
+        Row lead = readOne(ReadModel::LeadForConfirmation, {id});
         const LeadStatus leadStatus = leadStatusFromString(lead[0]);
         if (leadStatus != LeadStatus::New && leadStatus != LeadStatus::Contacted)
             throw Problem{409, "Заявка уже обработана."};
@@ -321,8 +280,7 @@ bool School::processBooking(int user, Form& f, UserRole role) {
         string day = f["day"].empty() ? lead[2] : f["day"],
                hour = f["hour"].empty() ? lead[3] : f["hour"];
         if (!f["slot"].empty()) {
-            Row slot = one("SELECT tutor,day,hour FROM availability WHERE id=?",
-                           {to_string(integer(f["slot"]))});
+            Row slot = readOne(ReadModel::Availability, {to_string(integer(f["slot"]))});
             tutor = slot[0];
             day = slot[1];
             hour = slot[2];
@@ -342,20 +300,20 @@ bool School::processBooking(int user, Form& f, UserRole role) {
         string student;
         if (!f["student"].empty()) {
             student = to_string(integer(f["student"]));
-            one("SELECT id FROM users WHERE id=? AND role='student'", {student});
+            readOne(ReadModel::StudentExists, {student});
             if (timeBusy(tutor, student, day, hour, 30))
                 throw Problem{409, "У ученика уже есть занятие в это время."};
         }
-        query("INSERT INTO trial_lessons(lead,tutor,student,day,hour,duration_minutes,subject_id) "
-              "VALUES(?,?,nullif(?,''),?,?,30,?)",
-              {id, tutor, student, day, hour, subject});
+        orm->createTrial(integer(id), integer(tutor),
+                         student.empty() ? std::nullopt : std::optional<int>(integer(student)), day,
+                         hour, integer(subject));
         orm->setLeadStatus(integer(id), LeadStatus::Confirmed);
         return true;
     }
     if (action == "canceltrial") {
         requireRole(UserRole::Admin);
         string id = to_string(integer(f["id"]));
-        Row t = one("SELECT lead,status FROM trial_lessons WHERE id=?", {id});
+        Row t = readOne(ReadModel::TrialForCancellation, {id});
         if (lessonStatusFromString(t[1]) != LessonStatus::Scheduled)
             throw Problem{409, "Это занятие уже закрыто."};
         orm->setTrialStatus(integer(id), LessonStatus::Cancelled);

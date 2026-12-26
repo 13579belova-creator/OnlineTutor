@@ -55,14 +55,7 @@ string titleKey(string value) {
 } // namespace
 
 Rows School::publicSubjects(const string& tutor) {
-    return query(
-        "SELECT s.id,s.title,(SELECT count(*) FROM tutor_subject_links l WHERE l.subject=s.id AND "
-        "NOT EXISTS(SELECT 1 FROM tutor_visibility v WHERE v.tutor=l.tutor AND v.hidden=1)) "
-        "FROM subjects s WHERE NOT EXISTS(SELECT 1 FROM subject_visibility v WHERE v.subject=s.id "
-        "AND v.hidden=1) "
-        "AND (?='' OR EXISTS(SELECT 1 FROM tutor_subject_links l WHERE l.subject=s.id AND "
-        "l.tutor=?)) ORDER BY s.title",
-        {tutor, tutor});
+    return read(ReadModel::PublicSubjects, {tutor, tutor});
 }
 string School::teachingSubject(const string& tutor, const string& requested) {
     auto active = publicSubjects(tutor);
@@ -75,29 +68,23 @@ string School::teachingSubject(const string& tutor, const string& requested) {
     }
     if (active.empty())
         throw Problem{404, "У преподавателя пока нет активных предметов."};
-    string original = one("SELECT subject FROM tutor_subjects WHERE tutor=?", {tutor})[0];
+    string original = readOne(ReadModel::TutorOriginalSubject, {tutor})[0];
     for (const Row& subject : active)
         if (subject[0] == original)
             return original;
     return active[0][0];
 }
 Row School::publicTutor(const string& tutor, const string& subject) {
-    Row row = one("SELECT c.* FROM catalog c WHERE c.tutor=? AND NOT EXISTS(SELECT 1 FROM "
-                  "tutor_visibility v WHERE v.tutor=c.tutor AND v.hidden=1)",
-                  {tutor});
+    Row row = readOne(ReadModel::PublicTutor, {tutor});
     row[5] = teachingSubject(tutor, subject);
-    row[2] = one("SELECT title FROM subjects WHERE id=?", {row[5]})[0];
+    row[2] = readOne(ReadModel::SubjectTitle, {row[5]})[0];
     return row;
 }
 Rows School::publicTutors(const string& subject) {
     if (!subject.empty())
-        one("SELECT id FROM subjects WHERE id=? AND NOT EXISTS(SELECT 1 FROM subject_visibility "
-            "WHERE subject=? AND hidden=1)",
-            {subject, subject});
+        readOne(ReadModel::VisibleSubjectExists, {subject});
     Rows result;
-    for (const Row& row :
-         query("SELECT c.* FROM catalog c WHERE NOT EXISTS(SELECT 1 FROM tutor_visibility v WHERE "
-               "v.tutor=c.tutor AND v.hidden=1) ORDER BY c.tutor")) {
+    for (const Row& row : read(ReadModel::PublicTutors)) {
         auto subjects = publicSubjects(row[0]);
         if (subjects.empty())
             continue;
@@ -126,32 +113,24 @@ bool School::processCatalog(int user, Form& f, UserRole role) {
         if (role != UserRole::Admin)
             throw Problem{403, "Доступно только администратору."};
         string id = to_string(integer(f["subject_id"]));
-        one("SELECT id FROM subjects WHERE id=?", {id});
-        query("INSERT OR IGNORE INTO retired_subjects(subject) VALUES(?)", {id});
-        query("INSERT INTO subject_visibility(subject,hidden) VALUES(?,1) ON CONFLICT(subject) DO "
-              "UPDATE SET hidden=1",
-              {id});
-        orm->removeSubjectAssignments(integer(id));
+        readOne(ReadModel::SubjectExists, {id});
+        orm->retireSubject(integer(id));
         return true;
     }
     if (action == "deletetutor") {
         if (role != UserRole::Admin)
             throw Problem{403, "Доступно только администратору."};
         string tutor = to_string(integer(f["tutor"]));
-        one("SELECT tutor FROM tutor_subjects WHERE tutor=?", {tutor});
-        query("INSERT OR IGNORE INTO retired_tutors(tutor) VALUES(?)", {tutor});
-        query("INSERT INTO tutor_visibility(tutor,hidden) VALUES(?,1) ON CONFLICT(tutor) DO UPDATE "
-              "SET hidden=1",
-              {tutor});
-        orm->revokeTutorAccess(integer(tutor));
+        readOne(ReadModel::TutorExists, {tutor});
+        orm->retireTutor(integer(tutor));
         return true;
     }
     if (action == "attachstudent" || action == "detachstudent") {
         if (role != UserRole::Admin)
             throw Problem{403, "Доступно только администратору."};
         string student = to_string(integer(f["student"])), tutor = to_string(integer(f["tutor"]));
-        one("SELECT id FROM users WHERE id=? AND role='student'", {student});
-        one("SELECT tutor FROM tutor_subjects WHERE tutor=?", {tutor});
+        readOne(ReadModel::StudentExists, {student});
+        readOne(ReadModel::TutorExists, {tutor});
         if (action == "attachstudent") {
             publicTutor(tutor);
             orm->attachStudent(integer(student), integer(tutor));
@@ -181,18 +160,15 @@ bool School::processCatalog(int user, Form& f, UserRole role) {
         string title = cleanTitle(f["title"]), id;
         if (action == "renamesubject") {
             id = to_string(integer(f["subject_id"]));
-            one("SELECT id FROM subjects WHERE id=?", {id});
+            readOne(ReadModel::SubjectExists, {id});
         }
-        for (const Row& s : query("SELECT id,title FROM subjects"))
+        for (const Row& s : read(ReadModel::AllSubjects))
             if (titleKey(s[1]) == titleKey(title) && s[0] != id) {
                 if (action == "newsubject") {
-                    if (!query("SELECT subject FROM retired_subjects WHERE subject=?", {s[0]})
-                             .empty())
+                    if (!read(ReadModel::RetiredSubject, {s[0]}).empty())
                         throw Problem{409,
                                       "Предмет окончательно удалён. Используйте другое название."};
-                    query("INSERT INTO subject_visibility(subject,hidden) VALUES(?,0) ON "
-                          "CONFLICT(subject) DO UPDATE SET hidden=0",
-                          {s[0]});
+                    orm->setSubjectHidden(integer(s[0]), false);
                     return true;
                 }
                 throw Problem{409, "Предмет с таким названием уже существует."};
@@ -205,16 +181,12 @@ bool School::processCatalog(int user, Form& f, UserRole role) {
     }
     if (action == "hidesubject" || action == "restoresubject") {
         string id = to_string(integer(f["subject_id"]));
-        one("SELECT id FROM subjects WHERE id=? AND NOT EXISTS(SELECT 1 FROM retired_subjects "
-            "WHERE subject=?)",
-            {id, id});
-        query("INSERT INTO subject_visibility(subject,hidden) VALUES(?,?) ON CONFLICT(subject) DO "
-              "UPDATE SET hidden=excluded.hidden",
-              {id, action == "hidesubject" ? "1" : "0"});
+        readOne(ReadModel::ActiveSubjectExists, {id});
+        orm->setSubjectHidden(integer(id), action == "hidesubject");
         return true;
     }
     string tutor = to_string(integer(f["tutor"]));
-    one("SELECT tutor FROM catalog WHERE tutor=?", {tutor});
+    readOne(ReadModel::CatalogTutor, {tutor});
     if (action == "edittutor") {
         string name = cleanTitle(f["name"]);
         int years = integer(f["years"]);
@@ -226,11 +198,9 @@ bool School::processCatalog(int user, Form& f, UserRole role) {
         return true;
     }
     string subject = to_string(integer(f["subject_id"]));
-    one("SELECT id FROM subjects WHERE id=?", {subject});
+    readOne(ReadModel::SubjectExists, {subject});
     if (action == "assignsubject") {
-        one("SELECT id FROM subjects WHERE id=? AND NOT EXISTS(SELECT 1 FROM subject_visibility "
-            "WHERE subject=? AND hidden=1)",
-            {subject, subject});
+        readOne(ReadModel::VisibleSubjectExists, {subject});
         orm->assignSubject(integer(tutor), integer(subject));
     } else
         orm->unassignSubject(integer(tutor), integer(subject));
@@ -314,13 +284,11 @@ void School::saveTutorPhoto(const string& tutor, const Form& form) {
     if (erase && hasPhoto)
         throw Problem{400, "Выберите замену фотографии или её удаление."};
     if (erase) {
-        query("DELETE FROM tutor_photos WHERE tutor=?", {tutor});
+        orm->removePhoto(integer(tutor));
         return;
     }
     if (!hasPhoto)
         return;
     string mime = photoMime(uploaded->second);
-    query("INSERT INTO tutor_photos(tutor,mime,data_base64) VALUES(?,?,?) ON CONFLICT(tutor) DO "
-          "UPDATE SET mime=excluded.mime,data_base64=excluded.data_base64",
-          {tutor, mime, encodePhoto(uploaded->second)});
+    orm->savePhoto(integer(tutor), mime, encodePhoto(uploaded->second));
 }

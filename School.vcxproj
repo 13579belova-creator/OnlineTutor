@@ -71,6 +71,7 @@
     </ClCompile>
     <ClInclude Include="include\database.hpp" />
     <ClInclude Include="include\orm.hpp" />
+    <ClInclude Include="include\read_model.hpp" />
     <ClInclude Include="include\states.hpp" />
     <ClInclude Include="include\school.hpp" />
     <ClInclude Include="include\auth.hpp" />
@@ -89,6 +90,7 @@
     <None Include="data\004-teaching.sql" />
     <None Include="data\005-catalog.sql" />
     <None Include="data\006-tutor-photos.sql" />
+    <None Include="data\007-orm-read-models.sql" />
     <None Include="data\contacts.txt" />
     <None Include="web\redesign.css" />
     <None Include="web\app.js" />

@@ -72,17 +72,7 @@ PackageQuote School::quotePackage(const string& tutor, const string& format, int
 Rows School::weeklyWork(const string& date) {
     string monday = reportWeek(date);
     // Group rows represent students. Count a teacher's actual group session only once.
-    return query(
-        "SELECT u.id,u.name,"
-        "count(DISTINCT CASE WHEN l.status='completed' THEN "
-        "l.day||'|'||l.hour||'|'||l.format||'|'||l.group_key||'|'||l.subject_id END),"
-        "sum(CASE WHEN l.status='completed' THEN 1 ELSE 0 END),"
-        "sum(CASE WHEN d.lesson IS NOT NULL THEN 1 ELSE 0 END),"
-        "sum(CASE WHEN l.status='cancelled' AND d.lesson IS NOT NULL THEN 1 ELSE 0 END),"
-        "sum(CASE WHEN l.status IN ('scheduled','cancel_requested') THEN 1 ELSE 0 END) "
-        "FROM lessons l JOIN users u ON u.id=l.tutor LEFT JOIN lesson_debits d ON d.lesson=l.id "
-        "WHERE l.day>=? AND l.day<=date(?,'+6 days') GROUP BY u.id,u.name ORDER BY u.name",
-        {monday, monday});
+    return read(ReadModel::WeeklyWork, {monday, monday});
 }
 
 bool School::processTeaching(int user, Form& f, UserRole role) {
@@ -91,7 +81,7 @@ bool School::processTeaching(int user, Form& f, UserRole role) {
         if (role != UserRole::Admin)
             throw Problem{403, "Доступно только администратору."};
         string student = to_string(integer(f["student"])), tutor = to_string(integer(f["tutor"]));
-        one("SELECT id FROM users WHERE id=? AND role='student'", {student});
+        readOne(ReadModel::StudentExists, {student});
         Row profile = publicTutor(tutor, f["subject_id"]);
         string subject = profile[5];
         if (action == "newpackage") {
@@ -106,21 +96,16 @@ bool School::processTeaching(int user, Form& f, UserRole role) {
                     "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_") !=
                     string::npos)
                 throw Problem{400, "Форма оплаты устарела. Обновите страницу."};
-            auto previous = query("SELECT student,tutor,format,quantity,base_rub,subject_id FROM "
-                                  "subscriptions WHERE operation_key=?",
-                                  {operation});
+            auto previous = read(ReadModel::SubscriptionOperation, {operation});
             if (!previous.empty()) {
                 if (previous[0] != Row{student, tutor, f["format"], to_string(q.count),
                                        to_string(q.baseRub), subject})
                     throw Problem{409, "Этот запрос уже учтён с другими параметрами."};
                 return true;
             }
-            query("INSERT INTO "
-                  "subscriptions(operation_key,created_by,student,tutor,format,quantity,discount,"
-                  "base_rub,amount_kopecks,subject_id) VALUES(?,?,?,?,?,?,?,?,?,?)",
-                  {operation, uid, student, tutor, f["format"], to_string(q.count),
-                   to_string(q.discount), to_string(q.baseRub), to_string(q.totalKopecks),
-                   subject});
+            orm->createSubscription(operation, user, integer(student), integer(tutor), f["format"],
+                                    q.count, q.discount, q.baseRub, q.totalKopecks,
+                                    integer(subject));
             return true;
         }
         quotePackage(tutor, f["format"], 1, 0, subject);
@@ -141,10 +126,7 @@ bool School::processTeaching(int user, Form& f, UserRole role) {
             group = "";
         if (timeBusy(tutor, student, day, hour, duration, false, true))
             throw Problem{409, "Время занято пробным или занятием прежнего журнала."};
-        auto occupied =
-            query("SELECT student,tutor,format,group_key,hour,duration_minutes,subject_id FROM "
-                  "lessons WHERE day=? AND status<>'cancelled' AND (student=? OR tutor=?)",
-                  {day, student, tutor});
+        auto occupied = read(ReadModel::OccupiedLessons, {day, student, tutor});
         for (const Row& row : occupied) {
             long long other = lessonTimestamp(day, row[4]);
             if (start >= other + integer(row[5]) * 60 || other >= start + duration * 60)
@@ -155,32 +137,25 @@ bool School::processTeaching(int user, Form& f, UserRole role) {
                 row[5] != to_string(duration) || row[6] != subject)
                 throw Problem{409, "У преподавателя уже есть другое занятие."};
         }
-        query("INSERT INTO "
-              "lessons(student,tutor,format,group_key,day,hour,duration_minutes,subject_id) "
-              "VALUES(?,?,?,?,?,?,?,?)",
-              {student, tutor, f["format"], group, day, hour, to_string(duration), subject});
+        orm->createLesson(integer(student), integer(tutor), f["format"], group, day, hour, duration,
+                          integer(subject));
         return true;
     }
     if (action == "requestcancel") {
         string id = to_string(integer(f["id"]));
-        Row lesson = one("SELECT student,tutor,status,day,hour FROM lessons WHERE id=?", {id});
+        Row lesson = readOne(ReadModel::LessonCancellation, {id});
         if (role != UserRole::Admin && !(role == UserRole::Student && lesson[0] == uid))
             throw Problem{403, "Нельзя отменить чужое занятие."};
         if (lessonTimestamp(lesson[3], lesson[4]) <= time(nullptr))
             throw Problem{409, "Отменить можно только предстоящее занятие."};
         if (lessonStatusFromString(lesson[2]) != LessonStatus::Scheduled)
             throw Problem{409, "По этому занятию уже есть решение или запрос отмены."};
-        query("UPDATE lessons SET status='cancel_requested',cancel_at=cast(strftime('%s','now') AS "
-              "INTEGER) WHERE id=?",
-              {id});
+        orm->requestCancellation(integer(id), time(nullptr));
         return true;
     }
     if (action == "finishlesson") {
         string id = to_string(integer(f["id"]));
-        Row lesson = one("SELECT "
-                         "student,tutor,format,day,hour,duration_minutes,status,ifnull(cancel_at,''"
-                         "),subject_id FROM lessons WHERE id=?",
-                         {id});
+        Row lesson = readOne(ReadModel::LessonResult, {id});
         if (role != UserRole::Admin && !(role == UserRole::Tutor && lesson[1] == uid))
             throw Problem{
                 403,
@@ -218,18 +193,15 @@ bool School::processTeaching(int user, Form& f, UserRole role) {
             throw Problem{400, "Укажите причину решения, отличающегося от правила списания."};
         if (charge) {
             auto packages =
-                query("SELECT id FROM subscription_balances WHERE student=? AND tutor=? AND "
-                      "format=? AND subject_id=? AND remaining>0 ORDER BY id LIMIT 1",
-                      {lesson[0], lesson[1], lesson[2], lesson[8]});
+                read(ReadModel::AvailablePackage, {lesson[0], lesson[1], lesson[2], lesson[8]});
             if (packages.empty())
                 throw Problem{409, "Нет оплаченных занятий у этого преподавателя. Администратор "
                                    "должен учесть оплату абонемента."};
             orm->debitLesson(integer(id), integer(packages[0][0]));
         }
-        query("UPDATE lessons SET status=?,cancel_at=nullif(?,''),marked_by=?,marked_at=?,note=? "
-              "WHERE id=?",
-              {string(lessonStatusToString(result)), done ? "" : to_string(cancelAt), uid,
-               to_string(now), note, id});
+        orm->finishLesson(integer(id), result,
+                          done ? std::nullopt : std::optional<long long>(cancelAt), user, now,
+                          note);
         return true;
     }
     return false;

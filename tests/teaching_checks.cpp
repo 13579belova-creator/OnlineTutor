@@ -9,7 +9,7 @@ static void check(bool result, const string& name) {
 }
 int runTeachingTests() {
     School s(":memory:");
-    s.query("UPDATE tutor_visibility SET hidden=0");
+    s.queryForTests("UPDATE tutor_visibility SET hidden=0");
     string day = dateAfter(-2), future = dateAfter(2);
     auto refused = [&](int user, Form f, int code) {
         try {
@@ -29,7 +29,7 @@ int runTeachingTests() {
                     {"day", day},
                     {"hour", hour},
                     {"duration", "60"}});
-        return s.one("SELECT last_insert_rowid()")[0];
+        return s.oneForTests("SELECT last_insert_rowid()")[0];
     };
     int operationNumber = 0;
     auto package = [&](const string& pupil, const string& tutor, const string& format,
@@ -41,7 +41,7 @@ int runTeachingTests() {
                     {"format", format},
                     {"quantity", quantity},
                     {"base_rub", price}});
-        return s.one("SELECT last_insert_rowid()")[0];
+        return s.oneForTests("SELECT last_insert_rowid()")[0];
     };
     auto q = s.quotePackage("1", "single", 5);
     check(q.baseRub == 1500 && q.discount == 5 && q.totalKopecks == 712500,
@@ -78,7 +78,7 @@ int runTeachingTests() {
                   {"tutor", "1"},           {"format", "single"},        {"quantity", "5"},
                   {"base_rub", "1500"}};
     s.act(200, retry);
-    check(s.one("SELECT count(*) FROM subscriptions")[0] == "1",
+    check(s.oneForTests("SELECT count(*) FROM subscriptions")[0] == "1",
           "Повтор запроса учёта оплаты не создаёт второй абонемент");
     retry["quantity"] = "10";
     check(refused(200, retry, 409), "Повтор ключа оплаты с другой суммой отклонён");
@@ -87,10 +87,11 @@ int runTeachingTests() {
         {"action", "finishlesson"}, {"id", conducted}, {"result", "completed"}, {"charge", "yes"}};
     check(refused(2, mark, 403), "Чужой преподаватель не отмечает результат урока");
     s.act(1, mark);
-    check(s.one("SELECT remaining FROM subscription_balances WHERE id=?", {paid})[0] == "4",
+    check(s.oneForTests("SELECT remaining FROM subscription_balances WHERE id=?", {paid})[0] == "4",
           "Проведённое занятие списывает ровно одно из пяти");
     check(refused(1, mark, 409) &&
-              s.one("SELECT remaining FROM subscription_balances WHERE id=?", {paid})[0] == "4",
+              s.oneForTests("SELECT remaining FROM subscription_balances WHERE id=?", {paid})[0] ==
+                  "4",
           "Повторная отметка не списывает второе занятие");
     string early = lesson("101", "1", "12:00");
     s.act(1, {{"action", "finishlesson"},
@@ -98,7 +99,7 @@ int runTeachingTests() {
               {"result", "cancelled"},
               {"charge", "no"},
               {"cancel_time", day + "T10:00"}});
-    check(s.one("SELECT remaining FROM subscription_balances WHERE id=?", {paid})[0] == "4",
+    check(s.oneForTests("SELECT remaining FROM subscription_balances WHERE id=?", {paid})[0] == "4",
           "Отмена ровно за два часа не списывает занятие");
     string late = lesson("101", "1", "14:00");
     s.act(1, {{"action", "finishlesson"},
@@ -106,7 +107,7 @@ int runTeachingTests() {
               {"result", "cancelled"},
               {"charge", "yes"},
               {"cancel_time", day + "T12:01"}});
-    check(s.one("SELECT remaining FROM subscription_balances WHERE id=?", {paid})[0] == "3",
+    check(s.oneForTests("SELECT remaining FROM subscription_balances WHERE id=?", {paid})[0] == "3",
           "Отмена за час 59 минут списывает одно занятие");
     string exception = lesson("101", "1", "16:00");
     Form override = {
@@ -114,9 +115,10 @@ int runTeachingTests() {
     check(refused(1, override, 400), "Исключение из правила требует комментария");
     override["note"] = "Компенсационное занятие по согласованию";
     s.act(1, override);
-    check(s.one("SELECT marked_by,note FROM lessons WHERE id=?", {exception}) ==
+    check(s.oneForTests("SELECT marked_by,note FROM lessons WHERE id=?", {exception}) ==
                   Row{"1", "Компенсационное занятие по согласованию"} &&
-              s.one("SELECT remaining FROM subscription_balances WHERE id=?", {paid})[0] == "3",
+              s.oneForTests("SELECT remaining FROM subscription_balances WHERE id=?", {paid})[0] ==
+                  "3",
           "Решение преподавателя и причина сохранены без списания");
     auto work = s.weeklyWork(day);
     Row math;
@@ -149,16 +151,17 @@ int runTeachingTests() {
                    {"result", "completed"},
                    {"charge", "yes"}},
                   409) &&
-              s.one("SELECT status FROM lessons WHERE id=?", {second})[0] == "scheduled",
+              s.oneForTests("SELECT status FROM lessons WHERE id=?", {second})[0] == "scheduled",
           "Отказ при нулевом остатке не сохраняет частичное решение");
     bool blocked = false;
     try {
-        s.query("INSERT INTO lesson_debits(lesson,subscription) VALUES(?,?)", {second, single});
+        s.queryForTests("INSERT INTO lesson_debits(lesson,subscription) VALUES(?,?)",
+                        {second, single});
     } catch (const std::exception&) {
         blocked = true;
     }
-    check(blocked &&
-              s.one("SELECT remaining FROM subscription_balances WHERE id=?", {single})[0] == "0",
+    check(blocked && s.oneForTests("SELECT remaining FROM subscription_balances WHERE id=?",
+                                   {single})[0] == "0",
           "Ограничение БД не позволяет списать абонемент ниже нуля");
     check(refused(200,
                   {{"action", "newlesson"},
@@ -177,7 +180,7 @@ int runTeachingTests() {
                 {"day", future},
                 {"hour", "11:00"},
                 {"duration", "60"}});
-    string upcoming = s.one("SELECT last_insert_rowid()")[0];
+    string upcoming = s.oneForTests("SELECT last_insert_rowid()")[0];
     check(refused(2,
                   {{"action", "finishlesson"},
                    {"id", upcoming},
@@ -193,7 +196,7 @@ int runTeachingTests() {
     check(refused(102, {{"action", "requestcancel"}, {"id", upcoming}}, 403),
           "Ученик не запрашивает отмену чужого занятия");
     s.act(101, {{"action", "requestcancel"}, {"id", upcoming}});
-    check(!s.one("SELECT cancel_at FROM lessons WHERE id=?", {upcoming})[0].empty(),
+    check(!s.oneForTests("SELECT cancel_at FROM lessons WHERE id=?", {upcoming})[0].empty(),
           "Время запроса отмены фиксируется сервером");
     s.act(
         2,

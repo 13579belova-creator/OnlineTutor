@@ -25,7 +25,7 @@ int runTests() {
               leadStatusToString(LeadStatus::Rejected) == "rejected",
           "Преобразование статусов заявок");
     School s(":memory:");
-    s.query("UPDATE tutor_visibility SET hidden=0");
+    s.queryForTests("UPDATE tutor_visibility SET hidden=0");
     auto refused = [&](int user, Form form, int code) {
         try {
             s.act(user, form);
@@ -43,17 +43,19 @@ int runTests() {
     Form pay = {{"action", "pay"}, {"id", "1"}, {"count", "4"}};
     Form visit = {{"action", "visit"}, {"id", "1"}};
     s.act(101, request);
-    check(s.one("SELECT status FROM journal")[0] == "waiting", "Заявка ждёт администратора");
+    check(s.oneForTests("SELECT status FROM journal")[0] == "waiting",
+          "Заявка ждёт администратора");
     check(refused(101, request, 409), "Повторная заявка отклонена");
     check(refused(101, plan, 403), "Ученик не назначает время");
     s.act(200, plan);
     check(refused(1, visit, 409), "Нельзя списать неоплаченный урок");
     s.act(200, pay);
-    check(s.one("SELECT amount FROM payments")[0] == "3000", "4 групповых занятия по 750 рублей");
+    check(s.oneForTests("SELECT amount FROM payments")[0] == "3000",
+          "4 групповых занятия по 750 рублей");
     check(refused(200, pay, 409), "Повторный платёж отклонён");
     check(refused(2, visit, 403), "Чужой репетитор не меняет посещение");
     s.act(1, visit);
-    check(refused(1, visit, 409) && s.one("SELECT balance FROM journal")[0] == "3",
+    check(refused(1, visit, 409) && s.oneForTests("SELECT balance FROM journal")[0] == "3",
           "Списан ровно один урок");
     request["tutor"] = "3";
     check(refused(101, request, 400), "Группа по английскому недоступна");
@@ -70,13 +72,13 @@ int runTests() {
     pay["count"] = "1";
     s.act(200, pay);
     s.act(3, {{"action", "miss"}, {"id", "2"}});
-    check(s.one("SELECT amount,left_count FROM credits WHERE tutor=3") == Row{"1000", "1"},
+    check(s.oneForTests("SELECT amount,left_count FROM credits WHERE tutor=3") == Row{"1000", "1"},
           "Разовый урок стоит 1000, пропуск без списания");
     s.act(102, request);
     plan["id"] = "3";
     check(refused(200, plan, 409), "Пересечение по репетитору отклонено");
     s.act(102, {{"action", "cancel"}, {"id", "3"}});
-    check(s.one("SELECT status FROM applications WHERE id=3")[0] == "cancelled",
+    check(s.oneForTests("SELECT status FROM applications WHERE id=3")[0] == "cancelled",
           "Отмена сохранена");
     request["kind"] = "oge";
     request["tutor"] = "2";
@@ -90,7 +92,7 @@ int runTests() {
         else
             check(refused(200, plan, 409), "Пятое место доступно, шестое отклонено");
     }
-    check(s.one("SELECT COUNT(*) FROM applications WHERE status='confirmed'")[0] == "5",
+    check(s.oneForTests("SELECT COUNT(*) FROM applications WHERE status='confirmed'")[0] == "5",
           "После отказа в группе пять учеников");
     cout << "Базовые проверки пройдены." << endl;
     int result = runOrmTests();
