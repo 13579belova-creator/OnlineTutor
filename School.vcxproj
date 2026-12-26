@@ -33,8 +33,8 @@
   <ItemDefinitionGroup>
     <ClCompile>
       <LanguageStandard>stdcpp17</LanguageStandard>
-      <AdditionalIncludeDirectories>$(ProjectDir)src;$(ProjectDir)third_party;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <AdditionalOptions>/utf-8 /bigobj %(AdditionalOptions)</AdditionalOptions>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;$(ProjectDir)src;$(ProjectDir)third_party;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalOptions>/utf-8 /bigobj /Zc:__cplusplus %(AdditionalOptions)</AdditionalOptions>
       <PreprocessorDefinitions>NOMINMAX;_WIN32_WINNT=0x0A00;_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <WarningLevel>Level3</WarningLevel>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
@@ -53,6 +53,7 @@
   <ItemGroup>
     <ClCompile Include="src\main.cpp" />
     <ClCompile Include="src\school.cpp" />
+    <ClCompile Include="src\orm.cpp" />
     <ClCompile Include="src\booking.cpp" />
     <ClCompile Include="src\auth.cpp" />
     <ClCompile Include="src\teaching.cpp" />
@@ -63,14 +64,18 @@
     <ClCompile Include="tests\booking_checks.cpp" />
     <ClCompile Include="src\pages.cpp" />
     <ClCompile Include="tests\checks.cpp" />
+    <ClCompile Include="tests\orm_checks.cpp" />
     <ClCompile Include="third_party\sqlite3.c">
       <CompileAs>CompileAsC</CompileAs>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
     </ClCompile>
-    <ClInclude Include="src\database.hpp" />
-    <ClInclude Include="src\school.hpp" />
-    <ClInclude Include="src\auth.hpp" />
-    <ClInclude Include="src\pages.hpp" />
+    <ClInclude Include="include\database.hpp" />
+    <ClInclude Include="include\orm.hpp" />
+    <ClInclude Include="include\read_model.hpp" />
+    <ClInclude Include="include\states.hpp" />
+    <ClInclude Include="include\school.hpp" />
+    <ClInclude Include="include\auth.hpp" />
+    <ClInclude Include="include\pages.hpp" />
     <ClInclude Include="third_party\sqlite3.h" />
     <ClInclude Include="third_party\httplib.h" />
     <None Include="web\style.css" />
@@ -85,6 +90,7 @@
     <None Include="data\004-teaching.sql" />
     <None Include="data\005-catalog.sql" />
     <None Include="data\006-tutor-photos.sql" />
+    <None Include="data\007-orm-read-models.sql" />
     <None Include="data\contacts.txt" />
     <None Include="web\redesign.css" />
     <None Include="web\app.js" />

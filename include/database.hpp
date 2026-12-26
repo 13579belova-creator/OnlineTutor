@@ -5,10 +5,12 @@
 
 class Query {
     sqlite3_stmt* statement = nullptr;
-public:
+
+  public:
     Query(sqlite3* db, const char* sql) {
         int rc = sqlite3_prepare_v2(db, sql, -1, &statement, nullptr);
-        if (rc != SQLITE_OK) throw std::runtime_error(sqlite3_errmsg(db));
+        if (rc != SQLITE_OK)
+            throw std::runtime_error(sqlite3_errmsg(db));
     }
     Query(const Query&) = delete;
     Query& operator=(const Query&) = delete;
@@ -25,13 +27,16 @@ public:
     int size() const { return sqlite3_column_count(statement); }
     bool next() {
         int rc = sqlite3_step(statement);
-        if (rc == SQLITE_ROW) return true;
-        if (rc == SQLITE_DONE) return false;
+        if (rc == SQLITE_ROW)
+            return true;
+        if (rc == SQLITE_DONE)
+            return false;
         throw std::runtime_error(sqlite3_errstr(rc));
     }
     std::string text(int column) const {
         auto value = sqlite3_column_text(statement, column);
-        if (!value) return "";
+        if (!value)
+            return "";
         return reinterpret_cast<const char*>(value);
     }
 };
