@@ -106,7 +106,7 @@ void School::process(int user, Form& f) {
             int grade = integer(f["grade"]);
             if (grade < 1 || grade > 11)
                 throw Problem{400, "Допустимы классы с 1 по 11."};
-            query("INSERT INTO users(role,name,grade) VALUES('student',?,?)", {name, f["grade"]});
+            orm->createUser(UserRole::Student, name, grade);
         } else {
             string subject = f["subject_id"];
             if (subject.empty()) {
@@ -119,8 +119,7 @@ void School::process(int user, Form& f) {
                 {subject, subject});
             if (integer(f["years"]) > 80 || f["about"].size() > 4000)
                 throw Problem{400, "Проверьте стаж и описание преподавателя."};
-            query("INSERT INTO users(role,name) VALUES('tutor',?)", {name});
-            string newId = one("SELECT last_insert_rowid()")[0];
+            string newId = to_string(orm->createUser(UserRole::Tutor, name));
             query("INSERT INTO tutor_subjects VALUES(?,?,?,?)",
                   {newId, subject, f["years"], f["about"]});
             query("INSERT INTO tutor_subject_links(tutor,subject) VALUES(?,?)", {newId, subject});

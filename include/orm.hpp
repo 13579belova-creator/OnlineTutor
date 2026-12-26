@@ -24,6 +24,7 @@ class Orm {
 
     sqlite3* connection() const;
     std::string userRole(int id);
+    int createUser(UserRole role, const std::string& name, std::optional<int> grade = std::nullopt);
     void setLeadStatus(int id, LeadStatus status);
     void setTrialStatus(int id, LessonStatus status);
     void attachStudent(int student, int tutor);

@@ -192,9 +192,7 @@ string Auth::registerAccount(const Form& form) {
                        "subject_visibility WHERE subject=? AND hidden=1)",
                        {subject, subject});
         }
-        school.query("INSERT INTO users(role,name) VALUES(?,?)",
-                     {tutor ? "tutor" : "student", name});
-        int user = integer(school.one("SELECT last_insert_rowid()")[0]);
+        int user = school.orm->createUser(tutor ? UserRole::Tutor : UserRole::Student, name);
         if (tutor) {
             string uid = to_string(user);
             school.query("INSERT INTO tutor_subjects(tutor,subject,years,about) VALUES(?,?,?,?)",

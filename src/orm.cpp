@@ -9,6 +9,7 @@ struct UserRecord {
     int id;
     std::string role;
     std::string name;
+    std::optional<int> grade;
 };
 
 struct LeadRecord {
@@ -67,7 +68,8 @@ auto makeUserStorage(const char* filename) {
     return make_storage(
         filename,
         make_table("users", make_column("id", &UserRecord::id, primary_key()),
-                   make_column("role", &UserRecord::role), make_column("name", &UserRecord::name)),
+                   make_column("role", &UserRecord::role), make_column("name", &UserRecord::name),
+                   make_column("grade", &UserRecord::grade)),
         make_table("tutor_subjects",
                    make_column("tutor", &TutorProfileRecord::tutor, primary_key()),
                    make_column("years", &TutorProfileRecord::years),
@@ -133,6 +135,16 @@ std::string Orm::userRole(int id) {
     if (!user)
         throw Problem{404, "Запись не найдена."};
     return user->role;
+}
+
+int Orm::createUser(UserRole role, const std::string& name, std::optional<int> grade) {
+    using namespace sqlite_orm;
+    if (role != UserRole::Student && role != UserRole::Tutor && role != UserRole::Admin)
+        throw std::invalid_argument("Invalid user role");
+    const std::string value = role == UserRole::Student ? "student"
+                              : role == UserRole::Tutor ? "tutor"
+                                                        : "admin";
+    return impl->storage.insert(UserRecord{0, value, name, grade});
 }
 
 void Orm::setLeadStatus(int id, LeadStatus status) {
@@ -271,7 +283,5 @@ void Orm::createLead(const std::string& name, const std::string& phone, const st
     };
     LeadRecord lead{0,         "new",      name,           phone, goal, number(tutor), number(slot),
                     text(day), text(hour), number(subject)};
-    impl->storage.insert(lead, columns(&LeadRecord::name, &LeadRecord::phone, &LeadRecord::goal,
-                                       &LeadRecord::tutor, &LeadRecord::slot, &LeadRecord::day,
-                                       &LeadRecord::hour, &LeadRecord::subject));
+    impl->storage.insert(lead);
 }
