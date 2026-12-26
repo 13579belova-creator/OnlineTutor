@@ -17,7 +17,7 @@ add_executable(School
 target_include_directories(School PRIVATE include third_party)
 if(MSVC)
     target_compile_definitions(School PRIVATE NOMINMAX _WIN32_WINNT=0x0A00 _CRT_SECURE_NO_WARNINGS)
-    target_compile_options(School PRIVATE /utf-8 /bigobj)
+    target_compile_options(School PRIVATE /utf-8 /bigobj $<$<COMPILE_LANGUAGE:CXX>:/Zc:__cplusplus>)
     target_link_libraries(School PRIVATE ws2_32 shell32 iphlpapi bcrypt)
     set_property(TARGET School PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 else()
